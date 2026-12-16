@@ -1,0 +1,710 @@
+import { useMemo, useRef } from "react";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import * as THREE from "three";
+import { useCustomAsset } from "./CustomAssetLoader";
+import { CABIN_PLOTS, STATION_LOCATIONS, getTerrainHeight } from "./terrain";
+import { useGameStore } from "../store/useGameStore";
+import { cozyAudio } from "../services/audio";
+import type { FurnitureMeshType, PlacedFurniture } from "../types/game";
+
+function PalmTree({ position, rotation = 0 }: { position: [number, number, number]; rotation?: number }) {
+  const custom = useCustomAsset("palm_tree");
+  if (custom) {
+    return <primitive object={custom} position={position} rotation={[0, rotation, 0]} />;
+  }
+  return (
+    <group position={position} rotation={[0, rotation, 0]}>
+      <mesh position={[0, 1.3, 0]} rotation={[0.08, 0, 0.07]} castShadow>
+        <cylinderGeometry args={[0.16, 0.28, 2.7, 8]} />
+        <meshStandardMaterial color="#b9875c" roughness={0.9} />
+      </mesh>
+      <group position={[0.2, 2.6, 0.15]}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <mesh
+            key={i}
+            rotation={[0.45, (i * Math.PI * 2) / 5, 0.1]}
+            position={[Math.sin((i * Math.PI * 2) / 5) * 0.75, 0.1, Math.cos((i * Math.PI * 2) / 5) * 0.75]}
+            castShadow
+          >
+            <boxGeometry args={[0.55, 0.08, 1.65]} />
+            <meshStandardMaterial color="#67c77c" roughness={0.75} />
+          </mesh>
+        ))}
+        {/* Coconuts */}
+        {[0, 2.1, 4.2].map((a, idx) => (
+          <mesh key={idx} position={[Math.cos(a) * 0.25, -0.18, Math.sin(a) * 0.25]} castShadow>
+            <sphereGeometry args={[0.15, 10, 10]} />
+            <meshStandardMaterial color="#8f5f3c" roughness={0.85} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+function PuffTree({
+  position,
+  canopyColor = "#85d68a",
+  scale = 1,
+  slotId,
+}: {
+  position: [number, number, number];
+  canopyColor?: string;
+  scale?: number;
+  slotId?: string;
+}) {
+  const custom = useCustomAsset(slotId ?? "sakura_tree");
+  if (custom && canopyColor === "#f9b4c9") {
+    return <primitive object={custom} position={position} scale={scale} />;
+  }
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 1.0, 0]} castShadow>
+        <cylinderGeometry args={[0.18, 0.28, 2.0, 8]} />
+        <meshStandardMaterial color="#9e7453" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 2.3, 0]} castShadow>
+        <sphereGeometry args={[1.15, 14, 14]} />
+        <meshStandardMaterial color={canopyColor} roughness={0.85} />
+      </mesh>
+      <mesh position={[0.62, 2.05, 0.35]} castShadow>
+        <sphereGeometry args={[0.72, 12, 12]} />
+        <meshStandardMaterial color={canopyColor} roughness={0.85} />
+      </mesh>
+      <mesh position={[-0.58, 2.1, -0.3]} castShadow>
+        <sphereGeometry args={[0.78, 12, 12]} />
+        <meshStandardMaterial color={canopyColor} roughness={0.85} />
+      </mesh>
+    </group>
+  );
+}
+
+function BakeryCottage() {
+  const custom = useCustomAsset("bakery");
+  const openCraftModal = useGameStore((s) => s.openCraftModal);
+  const timeOfDay = useGameStore((s) => s.timeOfDay);
+  const smokeRef = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (smokeRef.current) {
+      smokeRef.current.children.forEach((puff, idx) => {
+        const phase = (t * 0.45 + idx * 0.33) % 1;
+        puff.position.y = 3.95 + phase * 1.9;
+        puff.position.x = -1.25 + Math.sin(t + idx) * 0.18;
+        puff.scale.setScalar(Math.max(0.05, 0.22 + phase * 0.35));
+      });
+    }
+  });
+
+  if (custom) {
+    return (
+      <group position={[-8.5, 2.2, -2.5]} onClick={() => openCraftModal("bakery")}>
+        <primitive object={custom} />
+      </group>
+    );
+  }
+
+  return (
+    <group
+      position={[-8.5, 2.2, -2.5]}
+      onClick={(e) => {
+        e.stopPropagation();
+        openCraftModal("bakery");
+      }}
+    >
+      {/* Cream cottage walls */}
+      <mesh position={[0, 1.35, 0]} castShadow receiveShadow>
+        <boxGeometry args={[4.0, 2.7, 3.4]} />
+        <meshStandardMaterial color="#fff4e4" roughness={0.8} />
+      </mesh>
+      {/* Coral sloped roof */}
+      <mesh position={[0, 3.15, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+        <coneGeometry args={[3.25, 1.65, 4]} />
+        <meshStandardMaterial color="#ee7868" roughness={0.72} />
+      </mesh>
+      {/* Chimney */}
+      <mesh position={[-1.25, 3.4, -0.7]} castShadow>
+        <boxGeometry args={[0.55, 1.1, 0.55]} />
+        <meshStandardMaterial color="#d4967e" roughness={0.85} />
+      </mesh>
+      {/* Chimney smoke */}
+      <group ref={smokeRef} position={[0, 0, -0.7]}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[-1.25, 4.1, 0]}>
+            <sphereGeometry args={[0.25, 10, 10]} />
+            <meshStandardMaterial color="#fff8f2" transparent opacity={0.45} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+      {/* Front Door & Glowing Windows */}
+      <mesh position={[0, 0.85, 1.72]}>
+        <boxGeometry args={[0.95, 1.7, 0.08]} />
+        <meshStandardMaterial color="#a76e4a" roughness={0.85} />
+      </mesh>
+      {[-1.15, 1.15].map((wx) => (
+        <mesh key={wx} position={[wx, 1.45, 1.72]}>
+          <boxGeometry args={[0.72, 0.72, 0.08]} />
+          <meshStandardMaterial
+            color="#ffe599"
+            emissive="#ffbe55"
+            emissiveIntensity={timeOfDay === "starlight" ? 1.2 : 0.4}
+          />
+        </mesh>
+      ))}
+      {/* Striped Coral Awning */}
+      <mesh position={[0, 1.95, 2.15]} rotation={[0.38, 0, 0]} castShadow>
+        <boxGeometry args={[3.6, 0.14, 1.0]} />
+        <meshStandardMaterial color="#f89b8d" roughness={0.7} />
+      </mesh>
+      {/* Interactive Counter Pad */}
+      <mesh position={[2.7, 0.55, 0]} castShadow>
+        <boxGeometry args={[1.1, 1.1, 1.4]} />
+        <meshStandardMaterial color="#e8b888" roughness={0.85} />
+      </mesh>
+      <mesh position={[2.7, 1.16, 0.2]} castShadow>
+        <cylinderGeometry args={[0.28, 0.34, 0.2, 12]} />
+        <meshStandardMaterial color="#f26b82" />
+      </mesh>
+    </group>
+  );
+}
+
+function CraftGazebo() {
+  const openCraftModal = useGameStore((s) => s.openCraftModal);
+  const timeOfDay = useGameStore((s) => s.timeOfDay);
+
+  return (
+    <group
+      position={[8.5, 2.2, -1.5]}
+      onClick={(e) => {
+        e.stopPropagation();
+        openCraftModal("workbench");
+      }}
+    >
+      {/* Wooden Deck */}
+      <mesh position={[0, 0.12, 0]} receiveShadow castShadow>
+        <cylinderGeometry args={[2.1, 2.2, 0.24, 8]} />
+        <meshStandardMaterial color="#d29f6d" roughness={0.85} />
+      </mesh>
+      {/* 4 Posts */}
+      {[
+        [-1.3, -1.3],
+        [1.3, -1.3],
+        [-1.3, 1.3],
+        [1.3, 1.3],
+      ].map(([px, pz], idx) => (
+        <mesh key={idx} position={[px, 1.35, pz]} castShadow>
+          <cylinderGeometry args={[0.1, 0.1, 2.3, 8]} />
+          <meshStandardMaterial color="#9e6d44" roughness={0.85} />
+        </mesh>
+      ))}
+      {/* Mint Pagoda Roof */}
+      <mesh position={[0, 2.9, 0]} castShadow>
+        <coneGeometry args={[2.55, 1.25, 8]} />
+        <meshStandardMaterial color="#5bb88a" roughness={0.75} />
+      </mesh>
+      {/* Workbench facing plaza */}
+      <group position={[-2.1, 0, 0]}>
+        <mesh position={[0, 0.52, 0]} castShadow>
+          <boxGeometry args={[1.2, 0.9, 1.8]} />
+          <meshStandardMaterial color="#c88d55" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 1.02, 0.3]} castShadow>
+          <boxGeometry args={[0.6, 0.1, 0.45]} />
+          <meshStandardMaterial color="#87d9f2" />
+        </mesh>
+        <mesh position={[0, 1.15, -0.45]}>
+          <sphereGeometry args={[0.18, 10, 10]} />
+          <meshStandardMaterial
+            color="#ffd15c"
+            emissive="#ffae34"
+            emissiveIntensity={timeOfDay === "starlight" ? 1.1 : 0.35}
+          />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function SunbeamLighthouse() {
+  const custom = useCustomAsset("lighthouse");
+  const beaconRef = useRef<THREE.Group>(null);
+  const timeOfDay = useGameStore((s) => s.timeOfDay);
+
+  useFrame((_, dt) => {
+    if (beaconRef.current) {
+      beaconRef.current.rotation.y += dt * 1.4;
+    }
+  });
+
+  if (custom) {
+    return <primitive object={custom} position={[21, 2.75, 18]} />;
+  }
+
+  return (
+    <group position={[21, 2.75, 18]}>
+      {/* Base */}
+      <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.7, 1.95, 1.2, 16]} />
+        <meshStandardMaterial color="#f7f0e3" roughness={0.85} />
+      </mesh>
+      {/* Alternating coral & cream tower bands */}
+      {[0, 1, 2, 3].map((band) => (
+        <mesh key={band} position={[0, 1.9 + band * 1.35, 0]} castShadow>
+          <cylinderGeometry args={[1.35 - band * 0.14, 1.48 - band * 0.14, 1.35, 16]} />
+          <meshStandardMaterial color={band % 2 === 0 ? "#ee7868" : "#fff7eb"} roughness={0.75} />
+        </mesh>
+      ))}
+      {/* Lantern Gallery */}
+      <mesh position={[0, 6.8, 0]} castShadow>
+        <cylinderGeometry args={[1.15, 1.0, 0.25, 16]} />
+        <meshStandardMaterial color="#4b3832" />
+      </mesh>
+      <group ref={beaconRef} position={[0, 7.35, 0]}>
+        <mesh>
+          <cylinderGeometry args={[0.68, 0.68, 0.9, 12]} />
+          <meshStandardMaterial
+            color="#ffe580"
+            emissive="#ffcb47"
+            emissiveIntensity={timeOfDay === "starlight" ? 1.8 : 0.7}
+          />
+        </mesh>
+        {timeOfDay !== "morning" && (
+          <pointLight color="#ffd266" intensity={4.5} distance={18} decay={1.6} />
+        )}
+      </group>
+      <mesh position={[0, 8.15, 0]} castShadow>
+        <coneGeometry args={[1.05, 0.9, 16]} />
+        <meshStandardMaterial color="#ee7868" />
+      </mesh>
+    </group>
+  );
+}
+
+function ObservatoryGazebo() {
+  const timeOfDay = useGameStore((s) => s.timeOfDay);
+  return (
+    <group position={[21.8, 11.2, -20.2]}>
+      <mesh position={[0, 0.15, 0]} receiveShadow castShadow>
+        <cylinderGeometry args={[1.85, 2.0, 0.3, 12]} />
+        <meshStandardMaterial color="#e8dff5" roughness={0.85} />
+      </mesh>
+      {[0, 1, 2, 3].map((i) => {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        return (
+          <mesh key={i} position={[Math.cos(a) * 1.4, 1.35, Math.sin(a) * 1.4]} castShadow>
+            <cylinderGeometry args={[0.09, 0.09, 2.3, 8]} />
+            <meshStandardMaterial color="#b39cd0" />
+          </mesh>
+        );
+      })}
+      <mesh position={[0, 2.8, 0]} castShadow>
+        <coneGeometry args={[2.25, 1.2, 12]} />
+        <meshStandardMaterial color="#8d72d9" roughness={0.7} />
+      </mesh>
+      {/* Brass Telescope */}
+      <group position={[-0.4, 0.95, 0.3]} rotation={[-0.55, 0.6, 0]}>
+        <mesh castShadow>
+          <cylinderGeometry args={[0.12, 0.18, 1.15, 10]} />
+          <meshStandardMaterial color="#e6be67" metalness={0.5} roughness={0.35} />
+        </mesh>
+      </group>
+      {timeOfDay === "starlight" && (
+        <pointLight position={[0, 2.1, 0]} color="#c9b4ff" intensity={3.5} distance={12} />
+      )}
+    </group>
+  );
+}
+
+function QuestBulletinBoard() {
+  const setActiveModal = useGameStore((s) => s.setActiveModal);
+  return (
+    <group
+      position={STATION_LOCATIONS.quest_board}
+      rotation={[0, -0.4, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        setActiveModal("quests");
+      }}
+    >
+      {[-0.65, 0.65].map((px) => (
+        <mesh key={px} position={[px, 0.75, 0]} castShadow>
+          <cylinderGeometry args={[0.08, 0.08, 1.5, 8]} />
+          <meshStandardMaterial color="#8f6342" />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.15, 0]} castShadow>
+        <boxGeometry args={[1.7, 1.1, 0.14]} />
+        <meshStandardMaterial color="#d29f6d" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 1.78, 0]} castShadow>
+        <boxGeometry args={[1.95, 0.18, 0.35]} />
+        <meshStandardMaterial color="#ee7868" />
+      </mesh>
+      {/* Pinned pastel notes */}
+      {[-0.45, 0.05, 0.48].map((nx, idx) => (
+        <mesh key={idx} position={[nx, 1.18 + (idx % 2) * 0.12, 0.09]}>
+          <boxGeometry args={[0.36, 0.44, 0.02]} />
+          <meshStandardMaterial color={["#fff3b0", "#ffd6e0", "#c8f4e2"][idx]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function FurnitureMesh({
+  type,
+  isStarlight,
+}: {
+  type: FurnitureMeshType;
+  isStarlight: boolean;
+}) {
+  switch (type) {
+    case "driftwood_lantern":
+      return (
+        <group>
+          <mesh position={[0, 0.45, 0]} castShadow>
+            <cylinderGeometry args={[0.09, 0.14, 0.9, 8]} />
+            <meshStandardMaterial color="#b98a5f" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 1.02, 0]} castShadow>
+            <cylinderGeometry args={[0.24, 0.24, 0.36, 8]} />
+            <meshStandardMaterial
+              color="#ffe28c"
+              emissive="#ffb648"
+              emissiveIntensity={isStarlight ? 1.4 : 0.45}
+            />
+          </mesh>
+          <mesh position={[0, 1.28, 0]} castShadow>
+            <coneGeometry args={[0.32, 0.22, 8]} />
+            <meshStandardMaterial color="#8f6342" />
+          </mesh>
+          {isStarlight && <pointLight position={[0, 1.1, 0]} color="#ffcb70" intensity={2.2} distance={7} />}
+        </group>
+      );
+    case "shell_windchime":
+      return (
+        <group>
+          <mesh position={[0, 0.85, 0]} castShadow>
+            <cylinderGeometry args={[0.05, 0.08, 1.7, 8]} />
+            <meshStandardMaterial color="#c49468" />
+          </mesh>
+          <mesh position={[0.25, 1.65, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.04, 0.04, 0.6, 8]} />
+            <meshStandardMaterial color="#c49468" />
+          </mesh>
+          {[-0.14, 0, 0.14].map((offset, idx) => (
+            <mesh key={idx} position={[0.32 + offset, 1.25 - idx * 0.06, 0]} castShadow>
+              <coneGeometry args={[0.08, 0.22, 8]} />
+              <meshStandardMaterial color={["#ff9e8e", "#a2e8f5", "#ffe49e"][idx]} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case "sakura_rug":
+      return (
+        <group>
+          <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <circleGeometry args={[1.05, 24]} />
+            <meshStandardMaterial color="#f7a8c4" roughness={0.95} />
+          </mesh>
+          <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.42, 16]} />
+            <meshStandardMaterial color="#fff3b0" roughness={0.95} />
+          </mesh>
+        </group>
+      );
+    case "cozy_armchair":
+      return (
+        <group>
+          <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.92, 0.42, 0.84]} />
+            <meshStandardMaterial color="#f48c78" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0.64, -0.3]} castShadow>
+            <boxGeometry args={[0.92, 0.58, 0.26]} />
+            <meshStandardMaterial color="#f48c78" roughness={0.85} />
+          </mesh>
+          <mesh position={[-0.42, 0.46, 0]} castShadow>
+            <boxGeometry args={[0.2, 0.36, 0.78]} />
+            <meshStandardMaterial color="#ee7868" roughness={0.85} />
+          </mesh>
+          <mesh position={[0.42, 0.46, 0]} castShadow>
+            <boxGeometry args={[0.2, 0.36, 0.78]} />
+            <meshStandardMaterial color="#ee7868" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0.48, 0.06]} castShadow>
+            <boxGeometry args={[0.62, 0.16, 0.58]} />
+            <meshStandardMaterial color="#fff5e0" roughness={0.9} />
+          </mesh>
+        </group>
+      );
+    case "starlight_telescope":
+      return (
+        <group>
+          <mesh position={[0, 0.45, 0]} castShadow>
+            <cylinderGeometry args={[0.06, 0.28, 0.9, 6]} />
+            <meshStandardMaterial color="#7a543e" />
+          </mesh>
+          <mesh position={[0, 0.95, 0]} rotation={[-0.55, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.1, 0.16, 0.95, 10]} />
+            <meshStandardMaterial color="#e6be67" metalness={0.5} roughness={0.35} />
+          </mesh>
+        </group>
+      );
+  }
+}
+
+function CabinPlotMesh({
+  plot,
+  placedItems,
+}: {
+  plot: (typeof CABIN_PLOTS)[number];
+  placedItems: PlacedFurniture[];
+}) {
+  const decorMode = useGameStore((s) => s.decorMode);
+  const decorPlotId = useGameStore((s) => s.decorPlotId);
+  const selectedFurnitureId = useGameStore((s) => s.selectedFurnitureId);
+  const placeFurniture = useGameStore((s) => s.placeFurniture);
+  const removeFurniture = useGameStore((s) => s.removeFurniture);
+  const enterDecorMode = useGameStore((s) => s.enterDecorMode);
+  const timeOfDay = useGameStore((s) => s.timeOfDay);
+
+  const isEditingThis = decorMode && decorPlotId === plot.id;
+
+  const handleDeckClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (!decorMode) {
+      enterDecorMode(plot.id);
+      return;
+    }
+    if (decorPlotId !== plot.id) {
+      enterDecorMode(plot.id);
+      return;
+    }
+    if (!selectedFurnitureId) return;
+    const p = e.point;
+    const clampedX = THREE.MathUtils.clamp(
+      p.x,
+      plot.center[0] - plot.halfSize + 0.55,
+      plot.center[0] + plot.halfSize - 0.55,
+    );
+    const clampedZ = THREE.MathUtils.clamp(
+      p.z,
+      plot.center[2] - plot.halfSize + 0.55,
+      plot.center[2] + plot.halfSize - 0.55,
+    );
+    const ok = placeFurniture(selectedFurnitureId, plot.id, clampedX, plot.center[1] + 0.18, clampedZ);
+    if (ok) cozyAudio.playPlace();
+  };
+
+  return (
+    <group>
+      {/* Timber Cabin Deck */}
+      <mesh
+        position={[plot.center[0], plot.center[1] + 0.08, plot.center[2]]}
+        receiveShadow
+        castShadow
+        onClick={handleDeckClick}
+      >
+        <boxGeometry args={[plot.halfSize * 2, 0.2, plot.halfSize * 2]} />
+        <meshStandardMaterial
+          color={isEditingThis ? "#fff0c2" : "#e3ba88"}
+          roughness={0.85}
+          emissive={isEditingThis ? "#ffd166" : "#000000"}
+          emissiveIntensity={isEditingThis ? 0.2 : 0}
+        />
+      </mesh>
+      {/* Little cozy sign arch at back of deck */}
+      <group position={[plot.center[0], plot.center[1] + 0.18, plot.center[2] - plot.halfSize + 0.2]}>
+        {[-1.5, 1.5].map((cx) => (
+          <mesh key={cx} position={[cx, 0.9, 0]} castShadow>
+            <cylinderGeometry args={[0.09, 0.09, 1.8, 8]} />
+            <meshStandardMaterial color="#a77248" />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.85, 0]} castShadow>
+          <boxGeometry args={[3.4, 0.26, 0.32]} />
+          <meshStandardMaterial color={plot.accentColor} />
+        </mesh>
+      </group>
+
+      {/* Placed Furniture Items */}
+      {placedItems.map((item) => {
+        const meshType = (
+          {
+            driftwood_lantern: "driftwood_lantern",
+            shell_windchime: "shell_windchime",
+            sakura_rug: "sakura_rug",
+            cozy_armchair: "cozy_armchair",
+            starlight_telescope: "starlight_telescope",
+          } as Record<string, FurnitureMeshType>
+        )[item.itemId];
+        if (!meshType) return null;
+
+        return (
+          <group
+            key={item.uid}
+            position={[item.x, item.y, item.z]}
+            rotation={[0, item.rotationY, 0]}
+            onClick={(e) => {
+              if (decorMode) {
+                e.stopPropagation();
+                removeFurniture(item.uid);
+                cozyAudio.playPickup();
+              }
+            }}
+          >
+            <FurnitureMesh type={meshType} isStarlight={timeOfDay === "starlight"} />
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+function Clouds() {
+  const groupRef = useRef<THREE.Group>(null);
+  const clouds = useMemo(
+    () => [
+      [-18, 22, -14, 1.2],
+      [12, 24, -22, 1.5],
+      [25, 21, 10, 1.1],
+      [-24, 23, 18, 1.4],
+      [0, 26, -30, 1.3],
+    ],
+    [],
+  );
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (groupRef.current) {
+      groupRef.current.children.forEach((cloud, idx) => {
+        cloud.position.x = clouds[idx][0] + Math.sin(t * 0.08 + idx) * 6;
+      });
+    }
+  });
+
+  return (
+    <group ref={groupRef}>
+      {clouds.map(([cx, cy, cz, s], idx) => (
+        <group key={idx} position={[cx, cy, cz]} scale={s}>
+          <mesh position={[0, 0, 0]}>
+            <sphereGeometry args={[1.8, 12, 12]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.95} />
+          </mesh>
+          <mesh position={[1.4, -0.25, 0.2]}>
+            <sphereGeometry args={[1.35, 10, 10]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.95} />
+          </mesh>
+          <mesh position={[-1.4, -0.3, -0.1]}>
+            <sphereGeometry args={[1.25, 10, 10]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.95} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+export function IslandProps() {
+  const placedFurniture = useGameStore((s) => s.placedFurniture);
+  const timeOfDay = useGameStore((s) => s.timeOfDay);
+
+  const palmCoords = useMemo<Array<[number, number, number]>>(
+    () => [
+      [-13, 21.5, 0.3],
+      [-9, 25.5, 1.2],
+      [9, 25.2, 2.4],
+      [13.5, 21.8, 0.8],
+      [-18, 15.5, 1.8],
+      [15.5, 13.5, 3.1],
+      [-5.5, 23.0, 4.2],
+    ],
+    [],
+  );
+
+  const treeCoords = useMemo<Array<{ x: number; z: number; color: string; scale: number }>>(
+    () => [
+      { x: -16, z: -4, color: "#f9b4c9", scale: 1.05 },
+      { x: -19, z: -14, color: "#7bd184", scale: 1.15 },
+      { x: -24, z: -6, color: "#f9b4c9", scale: 1.0 },
+      { x: -26, z: -15, color: "#68c27a", scale: 1.2 },
+      { x: -15, z: -18, color: "#f9b4c9", scale: 0.95 },
+      { x: -29, z: -2, color: "#7bd184", scale: 1.1 },
+      { x: -14, z: 5, color: "#85d68a", scale: 0.9 },
+      { x: -4, z: -15, color: "#f9b4c9", scale: 1.0 },
+      { x: 5, z: -14, color: "#85d68a", scale: 1.0 },
+      { x: 14, z: -6, color: "#7bd184", scale: 0.95 },
+      { x: 26, z: -11, color: "#f9b4c9", scale: 0.95 },
+      { x: 24, z: -26, color: "#9c8ce8", scale: 0.9 },
+      { x: 13, z: -25, color: "#85d68a", scale: 0.95 },
+    ],
+    [],
+  );
+
+  const mushroomCoords = useMemo<Array<[number, number]>>(
+    () => [
+      [-17, -9],
+      [-23, -12],
+      [-19, -4],
+      [-25, -8],
+    ],
+    [],
+  );
+
+  return (
+    <group>
+      <BakeryCottage />
+      <CraftGazebo />
+      <SunbeamLighthouse />
+      <ObservatoryGazebo />
+      <QuestBulletinBoard />
+
+      {CABIN_PLOTS.map((plot) => (
+        <CabinPlotMesh
+          key={plot.id}
+          plot={plot}
+          placedItems={placedFurniture.filter((f) => f.plotId === plot.id)}
+        />
+      ))}
+
+      {palmCoords.map(([x, z, rot], idx) => (
+        <PalmTree key={`palm_${idx}`} position={[x, getTerrainHeight(x, z), z]} rotation={rot} />
+      ))}
+
+      {treeCoords.map((t, idx) => (
+        <PuffTree
+          key={`tree_${idx}`}
+          position={[t.x, getTerrainHeight(t.x, t.z), t.z]}
+          canopyColor={t.color}
+          scale={t.scale}
+        />
+      ))}
+
+      {/* Decorative glowing forest mushrooms */}
+      {mushroomCoords.map(([mx, mz], idx) => {
+        const my = getTerrainHeight(mx, mz);
+        return (
+          <group key={`decor_shroom_${idx}`} position={[mx, my, mz]}>
+            <mesh position={[0, 0.25, 0]} castShadow>
+              <cylinderGeometry args={[0.12, 0.16, 0.5, 8]} />
+              <meshStandardMaterial color="#fff3e6" />
+            </mesh>
+            <mesh position={[0, 0.55, 0]} castShadow>
+              <sphereGeometry args={[0.38, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+              <meshStandardMaterial
+                color="#c4a6ff"
+                emissive="#a37df5"
+                emissiveIntensity={timeOfDay === "starlight" ? 0.85 : 0.25}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+
+      <Clouds />
+    </group>
+  );
+}
