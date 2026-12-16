@@ -4,10 +4,81 @@ import * as THREE from "three";
 import {
   ISLAND_WORLD_SIZE,
   WATER_LEVEL,
+  WOODEN_BRIDGES,
   getGroundColor,
   getTerrainHeight,
+  type WoodenBridgeDef,
 } from "./terrain";
 import { useGameStore } from "../store/useGameStore";
+
+function WoodenBridgeMesh({ bridge, isStarlight }: { bridge: WoodenBridgeDef; isStarlight: boolean }) {
+  const dx = bridge.end[0] - bridge.start[0];
+  const dz = bridge.end[2] - bridge.start[2];
+  const length = Math.hypot(dx, dz);
+  const yaw = Math.atan2(dx, dz);
+  const plankCount = Math.max(12, Math.round(length * 1.15));
+
+  return (
+    <group>
+      {Array.from({ length: plankCount }).map((_, i) => {
+        const t = i / (plankCount - 1);
+        const px = bridge.start[0] + dx * t;
+        const pz = bridge.start[2] + dz * t;
+        const py =
+          bridge.start[1] +
+          (bridge.end[1] - bridge.start[1]) * t +
+          Math.sin(t * Math.PI) * bridge.archHeight;
+        return (
+          <mesh
+            key={`${bridge.id}_plank_${i}`}
+            position={[px, py, pz]}
+            rotation={[0, yaw, 0]}
+            castShadow
+            receiveShadow
+          >
+            <boxGeometry args={[bridge.width, 0.18, length / plankCount + 0.08]} />
+            <meshStandardMaterial color={i % 2 === 0 ? "#dfb17c" : "#cf9e68"} roughness={0.85} />
+          </mesh>
+        );
+      })}
+      {[0.12, 0.5, 0.88].map((t, idx) => {
+        const px = bridge.start[0] + dx * t;
+        const pz = bridge.start[2] + dz * t;
+        const py =
+          bridge.start[1] +
+          (bridge.end[1] - bridge.start[1]) * t +
+          Math.sin(t * Math.PI) * bridge.archHeight;
+        const nx = (dz / length) * (bridge.width * 0.45);
+        const nz = (-dx / length) * (bridge.width * 0.45);
+        return (
+          <group key={`${bridge.id}_posts_${idx}`}>
+            {[-1, 1].map((side) => (
+              <group key={side} position={[px + nx * side, py, pz + nz * side]}>
+                <mesh position={[0, -0.9, 0]} castShadow>
+                  <cylinderGeometry args={[0.14, 0.16, 2.4, 8]} />
+                  <meshStandardMaterial color="#8f6342" roughness={0.9} />
+                </mesh>
+                <mesh position={[0, 0.55, 0]} castShadow>
+                  <cylinderGeometry args={[0.09, 0.1, 1.1, 8]} />
+                  <meshStandardMaterial color="#9e7147" roughness={0.85} />
+                </mesh>
+                <mesh position={[0, 1.18, 0]}>
+                  <sphereGeometry args={[0.2, 10, 10]} />
+                  <meshStandardMaterial
+                    color={bridge.accentColor}
+                    emissive={bridge.accentColor}
+                    emissiveIntensity={isStarlight ? 1.1 : 0.4}
+                    roughness={0.35}
+                  />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
 
 export function TerrainMesh() {
   const timeOfDay = useGameStore((s) => s.timeOfDay);
@@ -17,7 +88,7 @@ export function TerrainMesh() {
   const steamRef = useRef<THREE.Group>(null);
 
   const terrainGeometry = useMemo(() => {
-    const segs = 112;
+    const segs = 176;
     const geo = new THREE.PlaneGeometry(ISLAND_WORLD_SIZE, ISLAND_WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
@@ -86,7 +157,7 @@ export function TerrainMesh() {
 
       {/* Turquoise Ocean */}
       <mesh ref={waterRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_LEVEL, 0]} receiveShadow>
-        <circleGeometry args={[175, 72]} />
+        <circleGeometry args={[320, 72]} />
         <meshStandardMaterial
           color={waterColor}
           roughness={0.22}
@@ -96,21 +167,29 @@ export function TerrainMesh() {
         />
       </mesh>
 
-      {/* Shallow Lagoon Reef Accent Ring */}
+      {/* Shallow Lagoon Reef Accent Rings */}
       <mesh ref={foamRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_LEVEL + 0.02, 2]}>
-        <ringGeometry args={[28, 39, 64]} />
+        <ringGeometry args={[40, 56, 72]} />
         <meshStandardMaterial
           color="#a3f0ef"
           transparent
-          opacity={0.24}
+          opacity={0.22}
           roughness={0.5}
         />
       </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_LEVEL + 0.015, 0]}>
+        <ringGeometry args={[74, 96, 72]} />
+        <meshStandardMaterial
+          color="#8fe8ed"
+          transparent
+          opacity={0.16}
+          roughness={0.55}
+        />
+      </mesh>
 
-      {/* Wooden Sunbeam Pier extending south into the lagoon */}
+      {/* Extended Wooden Sunbeam Pier (z = 23..43) toward Starfish Reef Cay */}
       <group position={[0, 0, 23]}>
-        {/* Pier Deck Planks */}
-        {Array.from({ length: 12 }).map((_, i) => (
+        {Array.from({ length: 20 }).map((_, i) => (
           <mesh
             key={`plank_${i}`}
             position={[0, 0.85, i * 1.02]}
@@ -121,17 +200,15 @@ export function TerrainMesh() {
             <meshStandardMaterial color={i % 2 === 0 ? "#d9a973" : "#cfa068"} roughness={0.85} />
           </mesh>
         ))}
-        {/* Pier Pilings */}
         {[-1.5, 1.5].map((px) =>
-          [0.5, 4.5, 8.5, 11.2].map((pz) => (
+          [0.5, 4.5, 8.5, 12.5, 16.5, 19.4].map((pz) => (
             <mesh key={`pile_${px}_${pz}`} position={[px, 0.25, pz]} castShadow>
               <cylinderGeometry args={[0.16, 0.18, 2.0, 10]} />
               <meshStandardMaterial color="#9e7147" roughness={0.9} />
             </mesh>
           )),
         )}
-        {/* Beach Umbrella on Pier */}
-        <group position={[-1.1, 0.95, 8.5]}>
+        <group position={[-1.1, 0.95, 12.5]}>
           <mesh position={[0, 0.95, 0]} castShadow>
             <cylinderGeometry args={[0.05, 0.05, 1.9, 8]} />
             <meshStandardMaterial color="#fff4e4" />
@@ -142,6 +219,15 @@ export function TerrainMesh() {
           </mesh>
         </group>
       </group>
+
+      {/* Arched Wooden Archipelago Bridges */}
+      {WOODEN_BRIDGES.map((bridge) => (
+        <WoodenBridgeMesh
+          key={bridge.id}
+          bridge={bridge}
+          isStarlight={timeOfDay === "starlight"}
+        />
+      ))}
 
       {/* Mochi Plaza Centerpiece Fountain */}
       <group position={[0, 2.2, 2.0]}>

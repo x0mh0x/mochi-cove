@@ -79,7 +79,7 @@ export function IslandScene() {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ fov: 48, near: 0.2, far: 260, position: [0, 14, 34] }}
+        camera={{ fov: 48, near: 0.2, far: 420, position: [0, 18, 46] }}
         gl={{
           preserveDrawingBuffer: true,
           antialias: true,
@@ -88,7 +88,7 @@ export function IslandScene() {
         }}
       >
         <color attach="background" args={[pal.bg]} />
-        <fog attach="fog" args={[pal.fog, 52, 148]} />
+        <fog attach="fog" args={[pal.fog, 88, 250]} />
 
         <hemisphereLight args={[pal.hemiSky, pal.hemiGround, pal.hemiIntensity]} />
         <directionalLight
@@ -99,16 +99,16 @@ export function IslandScene() {
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
           shadow-camera-near={1}
-          shadow-camera-far={120}
-          shadow-camera-left={-44}
-          shadow-camera-right={44}
-          shadow-camera-top={44}
-          shadow-camera-bottom={-44}
+          shadow-camera-far={220}
+          shadow-camera-left={-88}
+          shadow-camera-right={88}
+          shadow-camera-top={88}
+          shadow-camera-bottom={-88}
           shadow-bias={-0.0005}
         />
 
         {timeOfDay === "starlight" && (
-          <Stars radius={95} depth={35} count={1600} factor={3.2} saturation={0.4} fade speed={0.5} />
+          <Stars radius={150} depth={45} count={2000} factor={3.4} saturation={0.4} fade speed={0.5} />
         )}
 
         <SceneBridge />

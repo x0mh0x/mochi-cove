@@ -227,9 +227,9 @@ export const useGameStore = create<GameState>()(
       hasMoved: false,
       playerAppearance: {
         name: "Mochi",
-        species: "bunny",
-        furColor: "#fff4eb",
-        scarfColor: "#ee7868",
+        species: "cinnapup",
+        furColor: "#ffffff",
+        scarfColor: "#7cc9f7",
       },
       timeOfDay: "morning",
       currentBiome: "village",
@@ -753,6 +753,23 @@ export const useGameStore = create<GameState>()(
     }),
     {
       name: "mochi-cove-save-v1",
+      version: 2,
+      migrate: (persistedState, version) => {
+        const state = (persistedState ?? {}) as Partial<GameState>;
+        if (
+          version < 2 &&
+          state.playerAppearance?.species === "bunny" &&
+          state.playerAppearance?.furColor === "#fff4eb"
+        ) {
+          state.playerAppearance = {
+            ...state.playerAppearance,
+            species: "cinnapup",
+            furColor: "#ffffff",
+            scarfColor: "#7cc9f7",
+          };
+        }
+        return state as GameState;
+      },
       partialize: (state) => ({
         started: state.started,
         hasMoved: state.hasMoved,

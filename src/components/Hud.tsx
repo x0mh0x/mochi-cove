@@ -238,8 +238,8 @@ export function Hud() {
 
           {!hasMoved && !activeModal && !decorMode && (
             <div className="controls-hint">
-              WASD / Arrows to walk · Space to jump &amp; hold mid-air to Leaf Glide · Drag to orbit
-              · E or click to interact
+              WASD / Arrows to walk · Shift to sprint · Space to jump &amp; hold mid-air to Glide ·
+              Drag to orbit · E or click to interact
             </div>
           )}
         </div>

@@ -283,8 +283,14 @@ textarea {
 
 .species-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .species-row {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .species-chip {
@@ -298,7 +304,7 @@ textarea {
   background: var(--cream);
   cursor: pointer;
   font-family: var(--font-display);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-soft);
   transition: all 0.14s ease;

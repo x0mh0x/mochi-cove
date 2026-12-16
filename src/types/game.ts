@@ -1,8 +1,16 @@
-export type Species = "bunny" | "cat" | "bear" | "frog";
+export type Species = "cinnapup" | "bunny" | "cat" | "bear" | "frog";
 
 export type TimeOfDay = "morning" | "sunset" | "starlight";
 
-export type BiomeId = "beach" | "village" | "woods" | "peak" | "lagoon";
+export type BiomeId =
+  | "beach"
+  | "village"
+  | "woods"
+  | "peak"
+  | "lagoon"
+  | "sanctuary"
+  | "atoll"
+  | "spire";
 
 export type VillagerId = "biscuit" | "pip" | "mallow" | "clover" | "koji";
 

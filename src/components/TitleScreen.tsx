@@ -4,14 +4,15 @@ import { cozyAudio } from "../services/audio";
 import type { Species } from "../types/game";
 
 const SPECIES_OPTIONS: Array<{ id: Species; label: string; emoji: string }> = [
+  { id: "cinnapup", label: "Cloud Pup", emoji: "☁️" },
   { id: "bunny", label: "Bunny", emoji: "🐰" },
   { id: "cat", label: "Cat", emoji: "🐱" },
   { id: "bear", label: "Bear", emoji: "🐻" },
   { id: "frog", label: "Frog", emoji: "🐸" },
 ];
 
-const FUR_SWATCHES = ["#fff4eb", "#f8d8c4", "#ffe4a8", "#d7f0d9", "#d8ecff", "#f6d6e6"];
-const SCARF_SWATCHES = ["#ee7868", "#5bb88a", "#4da9d6", "#f6c95e", "#9c7cf0", "#e87da0"];
+const FUR_SWATCHES = ["#ffffff", "#fff4eb", "#f8d8c4", "#ffe4a8", "#d7f0d9", "#d8ecff", "#f6d6e6"];
+const SCARF_SWATCHES = ["#7cc9f7", "#ee7868", "#5bb88a", "#f6c95e", "#9c7cf0", "#e87da0"];
 
 export function TitleScreen() {
   const started = useGameStore((s) => s.started);

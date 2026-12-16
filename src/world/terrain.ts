@@ -1,7 +1,8 @@
 import type { BiomeId } from "../types/game";
 
 export const WATER_LEVEL = 0.0;
-export const ISLAND_WORLD_SIZE = 116;
+export const ISLAND_WORLD_SIZE = 220;
+export const WORLD_PLAY_LIMIT = 92;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -22,35 +23,91 @@ function dist2(ax: number, az: number, bx: number, bz: number): number {
   return dx * dx + dz * dz;
 }
 
+function distToSegment2D(
+  px: number,
+  pz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len2 = dx * dx + dz * dz;
+  if (len2 < 1e-6) return Math.hypot(px - ax, pz - az);
+  const t = clamp(((px - ax) * dx + (pz - az) * dz) / len2, 0, 1);
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+export interface WoodenBridgeDef {
+  id: string;
+  start: [number, number, number];
+  end: [number, number, number];
+  width: number;
+  archHeight: number;
+  accentColor: string;
+}
+
+export const WOODEN_BRIDGES: WoodenBridgeDef[] = [
+  {
+    id: "sakura_bridge",
+    start: [-29, 3.4, -18],
+    end: [-41, 5.3, -29],
+    width: 3.4,
+    archHeight: 1.15,
+    accentColor: "#f9a8c4",
+  },
+  {
+    id: "east_boardwalk",
+    start: [28, 2.2, 12],
+    end: [45, 4.5, -4],
+    width: 3.4,
+    archHeight: 1.25,
+    accentColor: "#9c8ce8",
+  },
+];
+
+export interface CloudJumpPadDef {
+  id: string;
+  pos: [number, number, number];
+  boostVel: number;
+}
+
+export const CLOUD_JUMP_PADS: CloudJumpPadDef[] = [
+  { id: "plaza_cloud", pos: [0, 2.2, -13.5], boostVel: 14.2 },
+  { id: "atoll_cloud", pos: [-46, 2.3, 36], boostVel: 15.0 },
+  { id: "spire_cloud", pos: [58, 13.8, -26], boostVel: 16.5 },
+];
+
 /**
- * Deterministic terrain heightfield for Mochi Cove.
- * Produces flat building plateaus in Village Plaza, Starlight Peak summit,
- * Lighthouse spit, and Clover's Clearing so 3D props sit cleanly on ground.
+ * Deterministic terrain heightfield for Mochi Cove's enlarged archipelago.
+ * Preserves all 5 heartland building plateaus at their exact coordinates & heights
+ * while adding 4 outer islands and shallow reef sandbars.
  */
 export function getTerrainHeight(x: number, z: number): number {
   const angle = Math.atan2(z, x);
   const r = Math.hypot(x, z);
 
-  // Organic island shoreline perturbation
+  // Organic main-island shoreline perturbation
   const wobble = 2.6 * Math.sin(angle * 3 + 0.4) + 1.6 * Math.cos(angle * 5 - 0.8);
 
-  // Extended peninsula lobe for Sunbeam Lighthouse (SE) & Starlight Peak (NE)
-  const lighthouseLobe = 4.6 * Math.exp(-dist2(x, z, 21, 18) / 88);
-  const woodsLobe = 3.5 * Math.exp(-dist2(x, z, -24, -10) / 140);
-  const effectiveR = r - wobble - lighthouseLobe - woodsLobe;
+  // Extended lobes for Lighthouse (SE), Woods (NW), and North Blossom Meadow
+  const lighthouseLobe = 5.4 * Math.exp(-dist2(x, z, 21, 18) / 110);
+  const woodsLobe = 4.6 * Math.exp(-dist2(x, z, -24, -10) / 170);
+  const northLobe = 7.5 * Math.exp(-dist2(x, z, -4, -36) / 360);
+  const effectiveR = r - wobble - lighthouseLobe - woodsLobe - northLobe;
 
   // Base island height fading smoothly into ocean
-  let y = 2.35 * (1 - smoothstep(23, 41, effectiveR)) - 2.2 * smoothstep(32, 47, effectiveR);
+  let y = 2.35 * (1 - smoothstep(32, 54, effectiveR)) - 2.2 * smoothstep(42, 62, effectiveR);
 
-  // Gentle sandy slope down to Sunbeam Beach & shallow turquoise Lagoon in the south
-  const beachMask =
-    smoothstep(10, 18, z) * (1 - smoothstep(11, 20, Math.abs(x)));
-  const beachCurve = lerp(2.2, -0.55, smoothstep(13, 33, z));
+  // Widened sandy slope down to Sunbeam Beach & shallow turquoise Lagoon in the south
+  const beachMask = smoothstep(10, 18, z) * (1 - smoothstep(14, 26, Math.abs(x)));
+  const beachCurve = lerp(2.2, -0.55, smoothstep(13, 40, z));
   y = lerp(y, beachCurve, beachMask * 0.85);
 
-  // Whispering Woods soft rolling hills (west/northwest)
+  // Whispering Woods rolling hills (west/northwest)
   const woodsHills =
-    2.6 * Math.exp(-dist2(x, z, -22, -10) / 150) +
+    2.6 * Math.exp(-dist2(x, z, -22, -10) / 160) +
     0.45 * Math.sin(x * 0.19) * Math.cos(z * 0.21) * smoothstep(-6, -18, x);
   y += woodsHills;
 
@@ -60,7 +117,7 @@ export function getTerrainHeight(x: number, z: number): number {
 
   // Flat Plaza plateau (center) — covers Bakery, Koji's bench, Fountain, and both Cabins
   const dPlaza = Math.hypot(x, z - 2.0);
-  const plazaWeight = 1 - smoothstep(11.5, 16.0, dPlaza);
+  const plazaWeight = 1 - smoothstep(12.5, 17.5, dPlaza);
   y = lerp(y, 2.2, plazaWeight);
 
   // Flat Sunbeam Lighthouse rocky spit
@@ -83,12 +140,80 @@ export function getTerrainHeight(x: number, z: number): number {
   const pierWeight = 1 - smoothstep(2.8, 5.5, dPierEntry);
   y = lerp(y, 1.35, pierWeight);
 
-  return y;
+  // Outer Island 1: Sakura Sanctuary Island (NW, center (-50, -38), flat plateau y = 5.4)
+  const dSanctuary = Math.hypot(x + 50, z + 38);
+  const sanctuaryY = lerp(5.4, -2.2, smoothstep(13, 22, dSanctuary));
+
+  // Outer Island 2: Cloudberry Atoll (SW, center (-46, 36), flat plateau y = 2.3) + turquoise sandbar
+  const dAtoll = Math.hypot(x + 46, z - 36);
+  const atollY = lerp(2.3, -2.2, smoothstep(13, 21, dAtoll));
+  const sandbarAtollDist = distToSegment2D(x, z, -20, 26, -36, 33);
+  const sandbarAtollY = lerp(0.38, -2.2, smoothstep(2.6, 5.4, sandbarAtollDist));
+
+  // Outer Island 3: Moonrise Spire Isle (East/NE, center (56, -16), base y = 4.6, summit (58, -26) y = 13.8)
+  const dSpireBase = Math.hypot(x - 56, z + 16);
+  const dSpireSummit = Math.hypot(x - 58, z + 26);
+  const spireBaseY = lerp(4.6, -2.2, smoothstep(16, 26, dSpireBase));
+  const spireSummitBoost = 9.2 * (1 - smoothstep(6.5, 11.5, dSpireSummit));
+  const spireY = spireBaseY + spireSummitBoost;
+
+  // Outer Island 4: Starfish Reef Cay (Far South, center (0, 56), flat sand y = 1.6) + sandbar connector
+  const dCay = Math.hypot(x, z - 56);
+  const cayY = lerp(1.6, -2.2, smoothstep(9, 15, dCay));
+  const sandbarCayDist = distToSegment2D(x, z, 0, 41.5, 0, 49.5);
+  const sandbarCayY = lerp(0.45, -2.2, smoothstep(3.2, 5.8, sandbarCayDist));
+
+  return Math.max(y, sanctuaryY, atollY, sandbarAtollY, spireY, cayY, sandbarCayY);
+}
+
+export function getBridgeSurfaceHeight(
+  x: number,
+  z: number,
+  bridge: WoodenBridgeDef,
+): number | null {
+  const dx = bridge.end[0] - bridge.start[0];
+  const dz = bridge.end[2] - bridge.start[2];
+  const len2 = dx * dx + dz * dz;
+  if (len2 < 1e-4) return null;
+  const tRaw = ((x - bridge.start[0]) * dx + (z - bridge.start[2]) * dz) / len2;
+  if (tRaw < -0.02 || tRaw > 1.02) return null;
+  const t = clamp(tRaw, 0, 1);
+  const projX = bridge.start[0] + dx * t;
+  const projZ = bridge.start[2] + dz * t;
+  const perpDist = Math.hypot(x - projX, z - projZ);
+  if (perpDist > bridge.width * 0.54) return null;
+  return (
+    lerp(bridge.start[1], bridge.end[1], t) +
+    Math.sin(t * Math.PI) * bridge.archHeight +
+    0.08
+  );
+}
+
+export function getWalkableHeight(x: number, z: number): number {
+  let height = getTerrainHeight(x, z);
+
+  // Extended Sunbeam Pier walkable deck (z = 23..43)
+  if (Math.abs(x) < 1.75 && z > 22.4 && z < 43.2) {
+    height = Math.max(height, 0.94);
+  }
+
+  for (const bridge of WOODEN_BRIDGES) {
+    const bridgeY = getBridgeSurfaceHeight(x, z, bridge);
+    if (bridgeY !== null) {
+      height = Math.max(height, bridgeY);
+    }
+  }
+
+  return height;
 }
 
 export function getBiomeAt(x: number, z: number): BiomeId {
   const y = getTerrainHeight(x, z);
   if (y < 0.05) return "lagoon";
+  if (Math.hypot(x + 50, z + 38) < 22) return "sanctuary";
+  if (Math.hypot(x + 46, z - 36) < 21) return "atoll";
+  if (Math.hypot(x - 56, z + 16) < 25) return "spire";
+  if (z > 40 && Math.abs(x) < 18) return "beach";
   if (z > 13.5 && Math.hypot(x - 21, z - 18) > 6.5) return "beach";
   if (Math.hypot(x - 20, z + 21) < 13.5 || y > 6.2) return "peak";
   if (x < -12.5) return "woods";
@@ -108,7 +233,7 @@ export const BIOME_META: Record<
   beach: {
     name: "Sunbeam Beach",
     badgeColor: "#f2a944",
-    subtitle: "Warm golden sand, seashells & Sunbeam Lighthouse",
+    subtitle: "Warm golden sand, Sunbeam Pier & Starfish Reef Cay",
   },
   lagoon: {
     name: "Crystal Lagoon",
@@ -123,7 +248,22 @@ export const BIOME_META: Record<
   peak: {
     name: "Starlight Peak",
     badgeColor: "#9c7cf0",
-    subtitle: "Steaming hot spring lookout — ideal for leaf gliding!",
+    subtitle: "Steaming hot spring lookout — ideal for cloud gliding!",
+  },
+  sanctuary: {
+    name: "Sakura Sanctuary",
+    badgeColor: "#f58eb2",
+    subtitle: "Quiet cherry-blossom island across the northern arch bridge",
+  },
+  atoll: {
+    name: "Cloudberry Atoll",
+    badgeColor: "#f59e62",
+    subtitle: "Sunny palm-fringed picnic island & cloud bounce pad",
+  },
+  spire: {
+    name: "Moonrise Spire",
+    badgeColor: "#7f8cf7",
+    subtitle: "Lofty eastern lookout peak built for long ear-flap glides",
   },
 };
 
@@ -131,29 +271,29 @@ export const BIOME_META: Record<
  * Returns RGB [0..1] pastel terrain vertex color based on position & height.
  */
 export function getGroundColor(x: number, z: number, y: number): [number, number, number] {
-  // Warm sandy shore & lagoon floor
   const sand: [number, number, number] = [0.97, 0.89, 0.7];
-  // Mochi Plaza spring mint grass
   const meadow: [number, number, number] = [0.64, 0.87, 0.56];
-  // Cobblestone plaza tint near center
   const cobble: [number, number, number] = [0.94, 0.88, 0.78];
-  // Deep mossy woods
   const woodsGreen: [number, number, number] = [0.47, 0.78, 0.55];
-  // Lavender mountain stone & pastel summit grass
   const peakStone: [number, number, number] = [0.76, 0.72, 0.84];
   const peakSummit: [number, number, number] = [0.76, 0.88, 0.72];
+  const sakuraMoss: [number, number, number] = [0.72, 0.86, 0.68];
+  const sakuraPetal: [number, number, number] = [0.97, 0.8, 0.87];
+  const spireStone: [number, number, number] = [0.74, 0.72, 0.88];
+  const spireTop: [number, number, number] = [0.76, 0.86, 0.84];
+  const atollTurf: [number, number, number] = [0.62, 0.88, 0.62];
 
   let r = meadow[0];
   let g = meadow[1];
   let b = meadow[2];
 
-  // Woods tint
+  // Whispering Woods tint
   const woodsT = smoothstep(-6, -18, x);
   r = lerp(r, woodsGreen[0], woodsT);
   g = lerp(g, woodsGreen[1], woodsT);
   b = lerp(b, woodsGreen[2], woodsT);
 
-  // Mountain slope & summit tint
+  // Starlight Peak slope & summit tint
   const peakSlopeT = smoothstep(4.2, 8.8, y);
   r = lerp(r, peakStone[0], peakSlopeT);
   g = lerp(g, peakStone[1], peakSlopeT);
@@ -164,16 +304,48 @@ export function getGroundColor(x: number, z: number, y: number): [number, number
   g = lerp(g, peakSummit[1], summitT);
   b = lerp(b, peakSummit[2], summitT);
 
+  // Sakura Sanctuary moss + pink blossom heart
+  const sanctuaryT = 1 - smoothstep(14, 23, Math.hypot(x + 50, z + 38));
+  if (sanctuaryT > 0.001) {
+    const petalT = 1 - smoothstep(4.5, 11.5, Math.hypot(x + 50, z + 38));
+    const sr = lerp(sakuraMoss[0], sakuraPetal[0], petalT * 0.45);
+    const sg = lerp(sakuraMoss[1], sakuraPetal[1], petalT * 0.45);
+    const sb = lerp(sakuraMoss[2], sakuraPetal[2], petalT * 0.45);
+    r = lerp(r, sr, sanctuaryT);
+    g = lerp(g, sg, sanctuaryT);
+    b = lerp(b, sb, sanctuaryT);
+  }
+
+  // Moonrise Spire lavender slate & summit tint
+  const spireT = 1 - smoothstep(16, 26, Math.hypot(x - 56, z + 16));
+  if (spireT > 0.001) {
+    const spireTopT = 1 - smoothstep(6.0, 10.0, Math.hypot(x - 58, z + 26));
+    const mr = lerp(spireStone[0], spireTop[0], spireTopT);
+    const mg = lerp(spireStone[1], spireTop[1], spireTopT);
+    const mb = lerp(spireStone[2], spireTop[2], spireTopT);
+    r = lerp(r, mr, spireT);
+    g = lerp(g, mg, spireT);
+    b = lerp(b, mb, spireT);
+  }
+
+  // Cloudberry Atoll mint palms turf
+  const atollT = 1 - smoothstep(8, 14, Math.hypot(x + 46, z - 36));
+  r = lerp(r, atollTurf[0], atollT);
+  g = lerp(g, atollTurf[1], atollT);
+  b = lerp(b, atollTurf[2], atollT);
+
   // Plaza cobblestone path circle
   const plazaPathT = 1 - smoothstep(4.8, 7.8, Math.hypot(x, z - 2.0));
   r = lerp(r, cobble[0], plazaPathT * 0.85);
   g = lerp(g, cobble[1], plazaPathT * 0.85);
   b = lerp(b, cobble[2], plazaPathT * 0.85);
 
-  // Sand transition near beach & shoreline
+  // Sand transition near beaches, sandbars, and Starfish Reef Cay
+  const caySandT = 1 - smoothstep(11, 17, Math.hypot(x, z - 56));
   const shoreSandT = Math.max(
     1 - smoothstep(0.1, 1.45, y),
-    smoothstep(13.5, 19.5, z) * (1 - smoothstep(10, 18, Math.abs(x))),
+    smoothstep(13.5, 21.5, z) * (1 - smoothstep(12, 24, Math.abs(x))),
+    caySandT,
   );
   r = lerp(r, sand[0], clamp(shoreSandT, 0, 1));
   g = lerp(g, sand[1], clamp(shoreSandT, 0, 1));

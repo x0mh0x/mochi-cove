@@ -2,7 +2,12 @@ import { useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { useCustomAsset } from "./CustomAssetLoader";
-import { CABIN_PLOTS, STATION_LOCATIONS, getTerrainHeight } from "./terrain";
+import {
+  CABIN_PLOTS,
+  CLOUD_JUMP_PADS,
+  STATION_LOCATIONS,
+  getTerrainHeight,
+} from "./terrain";
 import { useGameStore } from "../store/useGameStore";
 import { cozyAudio } from "../services/audio";
 import type { FurnitureMeshType, PlacedFurniture } from "../types/game";
@@ -570,6 +575,228 @@ function CabinPlotMesh({
   );
 }
 
+function SakuraSanctuaryArch({ isStarlight }: { isStarlight: boolean }) {
+  const y = useMemo(() => getTerrainHeight(-50, -38), []);
+  return (
+    <group position={[-50, y, -38]} rotation={[0, 0.72, 0]}>
+      {[-1.55, 1.55].map((px) => (
+        <mesh key={px} position={[px, 1.8, 0]} castShadow>
+          <cylinderGeometry args={[0.18, 0.22, 3.6, 12]} />
+          <meshStandardMaterial color="#f287aa" roughness={0.7} />
+        </mesh>
+      ))}
+      <mesh position={[0, 3.55, 0]} castShadow>
+        <boxGeometry args={[4.4, 0.28, 0.42]} />
+        <meshStandardMaterial color="#e86f98" roughness={0.65} />
+      </mesh>
+      <mesh position={[0, 2.95, 0]} castShadow>
+        <boxGeometry args={[3.5, 0.18, 0.26]} />
+        <meshStandardMaterial color="#fff3eb" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 2.52, 0]} castShadow>
+        <sphereGeometry args={[0.26, 14, 14]} />
+        <meshStandardMaterial
+          color="#ffe07d"
+          emissive="#ffca45"
+          emissiveIntensity={isStarlight ? 0.85 : 0.3}
+          metalness={0.35}
+          roughness={0.3}
+        />
+      </mesh>
+      {[-2.2, 2.2].map((lx) => (
+        <group key={lx} position={[lx, 0, 1.2]}>
+          <mesh position={[0, 0.55, 0]} castShadow>
+            <cylinderGeometry args={[0.1, 0.14, 1.1, 8]} />
+            <meshStandardMaterial color="#e8dcd2" />
+          </mesh>
+          <mesh position={[0, 1.22, 0]}>
+            <sphereGeometry args={[0.24, 10, 10]} />
+            <meshStandardMaterial
+              color="#ffd6e8"
+              emissive="#ff9ec2"
+              emissiveIntensity={isStarlight ? 1.1 : 0.4}
+            />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function AtollPicnicPavilion({ isStarlight }: { isStarlight: boolean }) {
+  const y = useMemo(() => getTerrainHeight(-43, 33), []);
+  return (
+    <group position={[-43, y, 33]} rotation={[0, -0.4, 0]}>
+      <mesh position={[0, 0.04, 0]} receiveShadow>
+        <boxGeometry args={[3.8, 0.08, 3.0]} />
+        <meshStandardMaterial color="#ffd8e4" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 1.45, 0]} castShadow>
+        <cylinderGeometry args={[0.07, 0.08, 2.9, 8]} />
+        <meshStandardMaterial color="#fff5e8" />
+      </mesh>
+      <mesh position={[0, 2.85, 0]} castShadow>
+        <coneGeometry args={[2.25, 0.85, 8]} />
+        <meshStandardMaterial color="#f59e62" roughness={0.68} />
+      </mesh>
+      {[
+        [-0.9, -0.6, "#7cc9f7"],
+        [0.9, -0.6, "#a6e6b8"],
+        [0, 0.75, "#ffe494"],
+      ].map(([px, pz, col], i) => (
+        <mesh key={i} position={[px as number, 0.16, pz as number]} castShadow>
+          <boxGeometry args={[0.62, 0.18, 0.62]} />
+          <meshStandardMaterial color={col as string} roughness={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[1.5, 0.25, 1.1]}>
+        <sphereGeometry args={[0.22, 10, 10]} />
+        <meshStandardMaterial
+          color="#ffe085"
+          emissive="#ffbc42"
+          emissiveIntensity={isStarlight ? 1.0 : 0.3}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+function StarfishCayLookout({ isStarlight }: { isStarlight: boolean }) {
+  const y = useMemo(() => getTerrainHeight(0, 57), []);
+  return (
+    <group position={[0, y, 57]}>
+      <mesh position={[0, 0.42, 0]} castShadow>
+        <boxGeometry args={[2.2, 0.18, 0.72]} />
+        <meshStandardMaterial color="#d8a26e" roughness={0.85} />
+      </mesh>
+      {[-0.85, 0.85].map((bx) => (
+        <mesh key={bx} position={[bx, 0.2, 0]} castShadow>
+          <boxGeometry args={[0.16, 0.42, 0.62]} />
+          <meshStandardMaterial color="#9e6d44" />
+        </mesh>
+      ))}
+      {[-1.7, 1.7].map((lx) => (
+        <group key={lx} position={[lx, 0, -0.2]}>
+          <mesh position={[0, 0.65, 0]} castShadow>
+            <cylinderGeometry args={[0.07, 0.09, 1.3, 8]} />
+            <meshStandardMaterial color="#9e6d44" />
+          </mesh>
+          <mesh position={[0, 1.38, 0]}>
+            <sphereGeometry args={[0.22, 10, 10]} />
+            <meshStandardMaterial
+              color="#ffe296"
+              emissive="#ffaa4d"
+              emissiveIntensity={isStarlight ? 1.2 : 0.45}
+            />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function MoonriseGlideCourse({ isStarlight }: { isStarlight: boolean }) {
+  const spireY = useMemo(() => getTerrainHeight(58, -26), []);
+  const rings = useMemo<Array<[number, number, number]>>(
+    () => [
+      [44, 15.0, -18],
+      [31, 13.0, -11],
+      [19, 10.8, -5],
+      [9, 8.6, 0],
+    ],
+    [],
+  );
+  const ringsRef = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (ringsRef.current) {
+      ringsRef.current.children.forEach((child, idx) => {
+        child.position.y = rings[idx][1] + Math.sin(t * 1.4 + idx * 0.9) * 0.25;
+      });
+    }
+  });
+
+  return (
+    <group>
+      {/* Moonrise Glide Launch Arch at (58, spireY, -26) */}
+      <group position={[58, spireY, -26]} rotation={[0, -0.5, 0]}>
+        {[-1.5, 1.5].map((px) => (
+          <mesh key={px} position={[px, 1.65, 0]} castShadow>
+            <cylinderGeometry args={[0.16, 0.2, 3.3, 10]} />
+            <meshStandardMaterial color="#b39cd0" roughness={0.75} />
+          </mesh>
+        ))}
+        <mesh position={[0, 3.25, 0]} rotation={[Math.PI, 0, 0]} castShadow>
+          <torusGeometry args={[1.5, 0.16, 10, 24, Math.PI]} />
+          <meshStandardMaterial
+            color="#8e9cf8"
+            emissive="#7c8ef7"
+            emissiveIntensity={isStarlight ? 0.85 : 0.25}
+          />
+        </mesh>
+      </group>
+
+      {/* Floating Pastel Cloud Rings descending toward Mochi Plaza */}
+      <group ref={ringsRef}>
+        {rings.map(([rx, ry, rz], idx) => (
+          <group key={idx} position={[rx, ry, rz]} rotation={[0, -0.5, 0]}>
+            <mesh>
+              <torusGeometry args={[1.65, 0.14, 12, 28]} />
+              <meshStandardMaterial
+                color={idx % 2 === 0 ? "#9ecbff" : "#ffd0e2"}
+                emissive={idx % 2 === 0 ? "#7cc9f7" : "#f79ec2"}
+                emissiveIntensity={isStarlight ? 0.9 : 0.35}
+                roughness={0.3}
+              />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+function CloudJumpPads() {
+  const padsRef = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (padsRef.current) {
+      padsRef.current.children.forEach((pad, idx) => {
+        pad.position.y = CLOUD_JUMP_PADS[idx].pos[1] + 0.32 + Math.sin(t * 2.6 + idx * 1.4) * 0.1;
+      });
+    }
+  });
+
+  return (
+    <group ref={padsRef}>
+      {CLOUD_JUMP_PADS.map((pad) => (
+        <group key={pad.id} position={[pad.pos[0], pad.pos[1] + 0.32, pad.pos[2]]}>
+          {/* Base sky-blue glow ring */}
+          <mesh position={[0, -0.22, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[1.05, 1.42, 24]} />
+            <meshBasicMaterial color="#7cc9f7" transparent opacity={0.65} />
+          </mesh>
+          {/* Puffy 3-sphere cloud cushion */}
+          <mesh castShadow>
+            <sphereGeometry args={[0.78, 16, 14]} />
+            <meshStandardMaterial color="#ffffff" emissive="#d8f0ff" emissiveIntensity={0.28} roughness={0.65} />
+          </mesh>
+          <mesh position={[-0.62, -0.08, 0.08]} castShadow>
+            <sphereGeometry args={[0.56, 14, 12]} />
+            <meshStandardMaterial color="#ffffff" emissive="#d8f0ff" emissiveIntensity={0.25} roughness={0.65} />
+          </mesh>
+          <mesh position={[0.62, -0.08, -0.06]} castShadow>
+            <sphereGeometry args={[0.56, 14, 12]} />
+            <meshStandardMaterial color="#ffffff" emissive="#d8f0ff" emissiveIntensity={0.25} roughness={0.65} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function Clouds() {
   const groupRef = useRef<THREE.Group>(null);
   const clouds = useMemo(
@@ -579,6 +806,11 @@ function Clouds() {
       [25, 21, 10, 1.1],
       [-24, 23, 18, 1.4],
       [0, 26, -30, 1.3],
+      [-55, 25, -40, 1.6],
+      [-50, 22, 42, 1.4],
+      [62, 27, -20, 1.55],
+      [18, 24, 62, 1.35],
+      [68, 23, 28, 1.3],
     ],
     [],
   );
@@ -617,9 +849,11 @@ function Clouds() {
 export function IslandProps() {
   const placedFurniture = useGameStore((s) => s.placedFurniture);
   const timeOfDay = useGameStore((s) => s.timeOfDay);
+  const isStarlight = timeOfDay === "starlight";
 
   const palmCoords = useMemo<Array<[number, number, number]>>(
     () => [
+      // Heartland Sunbeam Beach
       [-13, 21.5, 0.3],
       [-9, 25.5, 1.2],
       [9, 25.2, 2.4],
@@ -627,12 +861,29 @@ export function IslandProps() {
       [-18, 15.5, 1.8],
       [15.5, 13.5, 3.1],
       [-5.5, 23.0, 4.2],
+      [-19, 24.5, 0.7],
+      [-25, 21.5, 2.1],
+      [19, 25.0, 1.5],
+      [24, 10.0, 3.8],
+      // Cloudberry Atoll (SW)
+      [-52, 31, 0.9],
+      [-55, 40, 2.6],
+      [-41, 45, 4.1],
+      [-37, 30, 1.4],
+      [-51, 44, 5.2],
+      // Starfish Reef Cay (Far South)
+      [-7, 54, 1.1],
+      [7, 55, 3.4],
+      [-5, 63, 2.3],
+      [6, 62, 4.9],
+      [0, 64.5, 0.4],
     ],
     [],
   );
 
   const treeCoords = useMemo<Array<{ x: number; z: number; color: string; scale: number }>>(
     () => [
+      // Heartland Woods & Plaza
       { x: -16, z: -4, color: "#f9b4c9", scale: 1.05 },
       { x: -19, z: -14, color: "#7bd184", scale: 1.15 },
       { x: -24, z: -6, color: "#f9b4c9", scale: 1.0 },
@@ -646,6 +897,25 @@ export function IslandProps() {
       { x: 26, z: -11, color: "#f9b4c9", scale: 0.95 },
       { x: 24, z: -26, color: "#9c8ce8", scale: 0.9 },
       { x: 13, z: -25, color: "#85d68a", scale: 0.95 },
+      // North Blossom Meadow
+      { x: -8, z: -28, color: "#f9b4c9", scale: 1.05 },
+      { x: 2, z: -31, color: "#f9b4c9", scale: 1.12 },
+      { x: -12, z: -38, color: "#85d68a", scale: 1.0 },
+      { x: 5, z: -41, color: "#f9b4c9", scale: 0.96 },
+      { x: -2, z: -45, color: "#7bd184", scale: 1.08 },
+      // Sakura Sanctuary Island (NW)
+      { x: -57, z: -34, color: "#f9b4c9", scale: 1.18 },
+      { x: -45, z: -47, color: "#f9b4c9", scale: 1.1 },
+      { x: -59, z: -45, color: "#f9b4c9", scale: 1.05 },
+      { x: -40, z: -39, color: "#f9b4c9", scale: 0.95 },
+      { x: -53, z: -28, color: "#85d68a", scale: 1.0 },
+      { x: -61, z: -37, color: "#f9b4c9", scale: 1.08 },
+      // Moonrise Spire Foothills (East/NE)
+      { x: 47, z: -12, color: "#9c8ce8", scale: 1.05 },
+      { x: 64, z: -8, color: "#85d68a", scale: 1.0 },
+      { x: 50, z: -24, color: "#9c8ce8", scale: 0.95 },
+      { x: 66, z: -18, color: "#f9b4c9", scale: 1.02 },
+      { x: 52, z: -5, color: "#7bd184", scale: 0.98 },
     ],
     [],
   );
@@ -656,6 +926,8 @@ export function IslandProps() {
       [-23, -12],
       [-19, -4],
       [-25, -8],
+      [-45, -42],
+      [-55, -35],
     ],
     [],
   );
@@ -667,6 +939,12 @@ export function IslandProps() {
       <SunbeamLighthouse />
       <ObservatoryGazebo />
       <QuestBulletinBoard />
+
+      <SakuraSanctuaryArch isStarlight={isStarlight} />
+      <AtollPicnicPavilion isStarlight={isStarlight} />
+      <StarfishCayLookout isStarlight={isStarlight} />
+      <MoonriseGlideCourse isStarlight={isStarlight} />
+      <CloudJumpPads />
 
       {CABIN_PLOTS.map((plot) => (
         <CabinPlotMesh
@@ -703,7 +981,7 @@ export function IslandProps() {
               <meshStandardMaterial
                 color="#c4a6ff"
                 emissive="#a37df5"
-                emissiveIntensity={timeOfDay === "starlight" ? 0.85 : 0.25}
+                emissiveIntensity={isStarlight ? 0.85 : 0.25}
               />
             </mesh>
           </group>

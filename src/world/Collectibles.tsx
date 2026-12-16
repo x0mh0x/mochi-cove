@@ -53,6 +53,43 @@ const SPAWN_POINTS: SpawnPoint[] = [
   { id: "c_star_2", itemId: "star_shard", x: 23.0, z: -22.5 },
   { id: "c_star_3", itemId: "star_shard", x: 15.0, z: -23.5 },
   { id: "c_fire_1", itemId: "starlight_firefly", x: 18.8, z: -21.5, isCritter: true },
+
+  // North Blossom Meadow
+  { id: "c_north_sun_1", itemId: "sunblossom", x: -4.0, z: -31.5 },
+  { id: "c_north_sun_2", itemId: "sunblossom", x: 3.5, z: -37.0 },
+  { id: "c_north_berry_1", itemId: "wild_berry", x: -9.5, z: -36.5 },
+  { id: "c_north_butt_1", itemId: "monarch_butterfly", x: -3.0, z: -39.5, isCritter: true },
+
+  // Sakura Sanctuary Island (NW)
+  { id: "c_sanc_berry_1", itemId: "wild_berry", x: -46.5, z: -35.0 },
+  { id: "c_sanc_berry_2", itemId: "wild_berry", x: -55.0, z: -41.5 },
+  { id: "c_sanc_honey_1", itemId: "honeycomb", x: -53.5, z: -32.0 },
+  { id: "c_sanc_shroom_1", itemId: "glow_mushroom", x: -44.5, z: -43.0 },
+  { id: "c_sanc_shroom_2", itemId: "glow_mushroom", x: -57.0, z: -37.5 },
+  { id: "c_sanc_butt_1", itemId: "monarch_butterfly", x: -50.5, z: -39.0, isCritter: true },
+  { id: "c_sanc_butt_2", itemId: "monarch_butterfly", x: -47.0, z: -41.5, isCritter: true },
+
+  // Cloudberry Atoll (SW)
+  { id: "c_atoll_shell_1", itemId: "seashell", x: -39.0, z: 33.5 },
+  { id: "c_atoll_shell_2", itemId: "seashell", x: -49.5, z: 42.5 },
+  { id: "c_atoll_coco_1", itemId: "coconut", x: -53.0, z: 33.5 },
+  { id: "c_atoll_coco_2", itemId: "coconut", x: -43.5, z: 41.0 },
+  { id: "c_atoll_drift_1", itemId: "driftwood", x: -35.5, z: 31.5 },
+  { id: "c_atoll_pearl_1", itemId: "coral_pearl", x: -54.5, z: 38.5 },
+  { id: "c_atoll_crab_1", itemId: "lagoon_crab", x: -40.5, z: 39.0, isCritter: true },
+
+  // Starfish Reef Cay (Far South)
+  { id: "c_cay_pearl_1", itemId: "coral_pearl", x: -4.5, z: 58.0 },
+  { id: "c_cay_pearl_2", itemId: "coral_pearl", x: 5.5, z: 59.5 },
+  { id: "c_cay_shell_1", itemId: "seashell", x: 0.5, z: 51.5 },
+  { id: "c_cay_crab_1", itemId: "lagoon_crab", x: 3.2, z: 55.5, isCritter: true },
+
+  // Moonrise Spire Isle (East/NE)
+  { id: "c_spire_star_1", itemId: "star_shard", x: 53.5, z: -22.5 },
+  { id: "c_spire_star_2", itemId: "star_shard", x: 61.5, z: -27.5 },
+  { id: "c_spire_star_3", itemId: "star_shard", x: 52.0, z: -12.0 },
+  { id: "c_spire_fire_1", itemId: "starlight_firefly", x: 57.5, z: -24.0, isCritter: true },
+  { id: "c_spire_fire_2", itemId: "starlight_firefly", x: 59.5, z: -18.5, isCritter: true },
 ];
 
 function CollectibleItem({ spawn }: { spawn: SpawnPoint }) {

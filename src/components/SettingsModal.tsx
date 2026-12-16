@@ -33,6 +33,7 @@ export function SettingsModal() {
   const manifestAssets = useGameStore((s) => s.manifestAssets);
 
   const setActiveModal = useGameStore((s) => s.setActiveModal);
+  const returnToTitle = useGameStore((s) => s.returnToTitle);
   const setAiSettings = useGameStore((s) => s.setAiSettings);
   const setCustomGlbOverride = useGameStore((s) => s.setCustomGlbOverride);
   const exportSaveJson = useGameStore((s) => s.exportSaveJson);
@@ -334,6 +335,18 @@ export function SettingsModal() {
               </div>
 
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="toy-btn mint sm"
+                  onClick={() => {
+                    setActiveModal(null);
+                    returnToTitle();
+                  }}
+                >
+                  <Sparkles size={14} />
+                  <span>Change Character Look</span>
+                </button>
+
                 <button type="button" className="toy-btn sky sm" onClick={handleExportSave}>
                   <Download size={14} />
                   <span>Export Save JSON</span>
