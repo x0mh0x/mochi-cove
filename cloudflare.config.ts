@@ -21,7 +21,6 @@ export default defineConfig({
         headSamplingRate: 0.01,
       },
     },
-    // Uncomment when deploying to your Cloudflare custom domain:
-    // domains: ["island.mh83.in"],
+    domains: ["island.mh83.in"],
   },
 });
