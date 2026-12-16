@@ -263,7 +263,7 @@ export function SettingsModal() {
                 <div className="item-name">Google Colab 3D Asset Forge (200 Compute Units/mo)</div>
                 <div className="item-desc">
                   Run <code>colab/mochi_cove_asset_forge.ipynb</code> on a Google Colab L4 or A100
-                  GPU to generate custom pastel clay <code>.glb</code> models via Flux + TRELLIS,
+                  GPU to generate custom pastel clay <code>.glb</code> models via Hunyuan3D-2,
                   save them to your 5 TB Google Drive, and drop any <code>.glb</code> below to
                   preview it live on the island!
                 </div>

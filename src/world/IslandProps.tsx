@@ -99,7 +99,13 @@ function BakeryCottage() {
 
   if (custom) {
     return (
-      <group position={[-8.5, 2.2, -2.5]} onClick={() => openCraftModal("bakery")}>
+      <group
+        position={[-8.5, 2.2, -2.5]}
+        onClick={(e) => {
+          e.stopPropagation();
+          openCraftModal("bakery");
+        }}
+      >
         <primitive object={custom} />
       </group>
     );

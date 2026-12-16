@@ -6,6 +6,145 @@ import { useGameStore, type AssetManifest } from "../store/useGameStore";
 const gltfLoader = new GLTFLoader();
 const glbCache = new Map<string, Promise<THREE.Group | null>>();
 
+const C_TMP_A = new THREE.Color();
+const C_TMP_B = new THREE.Color();
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+function hasAuthoredAppearance(mesh: THREE.Mesh): boolean {
+  if (mesh.geometry.attributes.color) return true;
+  const mats = Array.isArray(mesh.material)
+    ? mesh.material
+    : mesh.material
+      ? [mesh.material]
+      : [];
+  return mats.some((mat) => {
+    const std = mat as THREE.MeshStandardMaterial;
+    if (std.map || std.emissiveMap) return true;
+    if (std.color && (std.color.r < 0.98 || std.color.g < 0.98 || std.color.b < 0.98)) {
+      return true;
+    }
+    return false;
+  });
+}
+
+function samplePastelClayColor(slotId: string, t: number, out: THREE.Color): void {
+  switch (slotId) {
+    case "bakery":
+      if (t < 0.48) out.set("#fff1dc");
+      else if (t <= 0.56) out.set("#ffd4b0");
+      else out.set("#ef7c6c");
+      return;
+    case "lighthouse":
+      if (t >= 0.78) out.set("#ffe078");
+      else out.set(Math.floor(t * 7) % 2 === 1 ? "#ee7465" : "#fff6e6");
+      return;
+    case "sakura_tree":
+      if (t < 0.36) {
+        out.set("#a67a58");
+      } else if (t < 0.42) {
+        C_TMP_A.set("#a67a58");
+        C_TMP_B.set("#f9b4c9");
+        out.copy(C_TMP_A).lerp(C_TMP_B, (t - 0.36) / 0.06);
+      } else {
+        C_TMP_A.set("#f9b4c9");
+        C_TMP_B.set("#ffd9e6");
+        out.copy(C_TMP_A).lerp(C_TMP_B, (t - 0.42) / 0.58);
+      }
+      return;
+    case "palm_tree":
+      if (t < 0.54) {
+        out.set("#b9875c");
+      } else if (t < 0.62) {
+        C_TMP_A.set("#b9875c");
+        C_TMP_B.set("#5cc878");
+        out.copy(C_TMP_A).lerp(C_TMP_B, (t - 0.54) / 0.08);
+      } else {
+        C_TMP_A.set("#5cc878");
+        C_TMP_B.set("#8ee29c");
+        out.copy(C_TMP_A).lerp(C_TMP_B, (t - 0.62) / 0.38);
+      }
+      return;
+    case "biscuit":
+      if (t > 0.78) out.set("#fffaf2");
+      else if (t >= 0.55) out.set("#e4b282");
+      else if (t >= 0.42) out.set("#f07c6e");
+      else out.set("#d69b6a");
+      return;
+    case "pip":
+      if (t > 0.72) out.set("#76c7ed");
+      else if (t >= 0.22 && t <= 0.46) out.set("#b6ecc2");
+      else out.set("#7fd99d");
+      return;
+    case "mallow":
+      if (t > 0.72) {
+        C_TMP_A.set("#f6c9a8");
+        C_TMP_B.set("#fff2e2");
+        out.copy(C_TMP_A).lerp(C_TMP_B, (t - 0.72) / 0.28);
+      } else if (t >= 0.4 && t <= 0.56) {
+        out.set("#b69ef0");
+      } else {
+        out.set("#e68967");
+      }
+      return;
+    case "clover":
+      if (t > 0.74) out.set("#f9abc5");
+      else if (t >= 0.38 && t <= 0.52) out.set("#a8e0b8");
+      else out.set("#f8ebd8");
+      return;
+    case "koji":
+      if (t > 0.72) out.set("#f6ca8c");
+      else if (t >= 0.26 && t <= 0.42) out.set("#a8744e");
+      else out.set("#e8a05a");
+      return;
+    default:
+      C_TMP_A.set("#f8dbc6");
+      C_TMP_B.set("#fff3e6");
+      out.copy(C_TMP_A).lerp(C_TMP_B, t);
+      return;
+  }
+}
+
+function applyPastelClayShading(mesh: THREE.Mesh, slotId: string): void {
+  const geom = mesh.geometry;
+  const pos = geom.attributes.position;
+  if (!pos || pos.count === 0) return;
+
+  geom.computeBoundingBox();
+  if (!geom.attributes.normal) {
+    geom.computeVertexNormals();
+  }
+  const norm = geom.attributes.normal;
+  const minY = geom.boundingBox?.min.y ?? 0;
+  const maxY = geom.boundingBox?.max.y ?? 1;
+  const spanY = Math.max(maxY - minY, 1e-4);
+
+  const colors = new Float32Array(pos.count * 3);
+  const sample = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const t = clamp01((pos.getY(i) - minY) / spanY);
+    samplePastelClayColor(slotId, t, sample);
+    const ny = norm ? norm.getY(i) : 0;
+    const shade = 0.93 + 0.09 * Math.max(0, ny);
+    colors[i * 3] = Math.min(1, sample.r * shade);
+    colors[i * 3 + 1] = Math.min(1, sample.g * shade);
+    colors[i * 3 + 2] = Math.min(1, sample.b * shade);
+  }
+
+  geom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  mesh.material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.74,
+    metalness: 0.04,
+    ...(slotId === "lighthouse"
+      ? { emissive: new THREE.Color("#ffcf66"), emissiveIntensity: 0.06 }
+      : {}),
+  });
+}
+
 export async function loadManifestFromPublic(): Promise<void> {
   try {
     const res = await fetch("/assets/manifest.json", { cache: "no-store" });
@@ -23,8 +162,9 @@ export async function loadManifestFromPublic(): Promise<void> {
   }
 }
 
-function loadGlb(url: string): Promise<THREE.Group | null> {
-  const existing = glbCache.get(url);
+function loadGlb(url: string, slotId: string): Promise<THREE.Group | null> {
+  const cacheKey = `${slotId}::${url}`;
+  const existing = glbCache.get(cacheKey);
   if (existing) return existing;
 
   const promise = new Promise<THREE.Group | null>((resolve) => {
@@ -34,8 +174,15 @@ function loadGlb(url: string): Promise<THREE.Group | null> {
         const scene = gltf.scene;
         scene.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
-            child.castShadow = true;
-            child.receiveShadow = true;
+            const mesh = child as THREE.Mesh;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            if (!mesh.geometry.attributes.normal) {
+              mesh.geometry.computeVertexNormals();
+            }
+            if (!hasAuthoredAppearance(mesh)) {
+              applyPastelClayShading(mesh, slotId);
+            }
           }
         });
         resolve(scene);
@@ -45,7 +192,7 @@ function loadGlb(url: string): Promise<THREE.Group | null> {
     );
   });
 
-  glbCache.set(url, promise);
+  glbCache.set(cacheKey, promise);
   return promise;
 }
 
@@ -69,13 +216,13 @@ export function useCustomAsset(slotId: string): THREE.Group | null {
       setTemplate(null);
       return;
     }
-    void loadGlb(url).then((loaded) => {
+    void loadGlb(url, slotId).then((loaded) => {
       if (active) setTemplate(loaded);
     });
     return () => {
       active = false;
     };
-  }, [url]);
+  }, [url, slotId]);
 
   return useMemo(() => (template ? template.clone(true) : null), [template]);
 }

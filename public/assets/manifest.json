@@ -1,5 +1,16 @@
 {
   "version": 1,
-  "props": {},
-  "villagers": {}
+  "props": {
+    "bakery": "/assets/bakery.glb",
+    "lighthouse": "/assets/lighthouse.glb",
+    "sakura_tree": "/assets/sakura_tree.glb",
+    "palm_tree": "/assets/palm_tree.glb"
+  },
+  "villagers": {
+    "biscuit": "/assets/biscuit.glb",
+    "pip": "/assets/pip.glb",
+    "mallow": "/assets/mallow.glb",
+    "clover": "/assets/clover.glb",
+    "koji": "/assets/koji.glb"
+  }
 }
