@@ -1,16 +1,28 @@
 {
-  "version": 1,
+  "version": 2,
   "props": {
     "bakery": "/assets/bakery.glb",
     "lighthouse": "/assets/lighthouse.glb",
     "sakura_tree": "/assets/sakura_tree.glb",
-    "palm_tree": "/assets/palm_tree.glb"
+    "palm_tree": "/assets/palm_tree.glb",
+    "craft_gazebo": "/assets/craft_gazebo.glb",
+    "observatory": "/assets/observatory.glb",
+    "sakura_arch": "/assets/sakura_arch.glb",
+    "picnic_pavilion": "/assets/picnic_pavilion.glb",
+    "fountain": "/assets/fountain.glb",
+    "picnic_table": "/assets/picnic_table.glb",
+    "blossom_pergola": "/assets/blossom_pergola.glb",
+    "hot_tub": "/assets/hot_tub.glb",
+    "mochi_plushie": "/assets/mochi_plushie.glb",
+    "signpost": "/assets/signpost.glb",
+    "star_lantern": "/assets/star_lantern.glb"
   },
   "villagers": {
     "biscuit": "/assets/biscuit.glb",
     "pip": "/assets/pip.glb",
     "mallow": "/assets/mallow.glb",
     "clover": "/assets/clover.glb",
-    "koji": "/assets/koji.glb"
+    "koji": "/assets/koji.glb",
+    "cinnapup": "/assets/cinnapup.glb"
   }
 }
