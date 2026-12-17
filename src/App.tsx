@@ -11,6 +11,10 @@ import { FriendsModal } from "./components/FriendsModal";
 import { CabinDecorBar } from "./components/CabinDecorBar";
 import { PhotoPostcardModal } from "./components/PhotoPostcardModal";
 import { SettingsModal } from "./components/SettingsModal";
+import { IslandMapModal } from "./components/IslandMapModal";
+import { StoryModal } from "./components/StoryModal";
+import { FishingOverlay } from "./components/FishingOverlay";
+import { GuestbookModal } from "./components/GuestbookModal";
 import { MobileControls } from "./components/MobileControls";
 
 export function App() {
@@ -24,6 +28,7 @@ export function App() {
       <TitleScreen />
       <Hud />
       <CabinDecorBar />
+      <FishingOverlay />
       <MobileControls />
       <DialogueModal />
       <CraftCookModal />
@@ -31,6 +36,9 @@ export function App() {
       <QuestJournalModal />
       <FriendsModal />
       <PhotoPostcardModal />
+      <IslandMapModal />
+      <StoryModal />
+      <GuestbookModal />
       <SettingsModal />
     </main>
   );

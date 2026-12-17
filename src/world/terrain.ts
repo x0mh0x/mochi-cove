@@ -400,3 +400,119 @@ export const STATION_LOCATIONS = {
   workbench: [6.4, 2.2, -1.5] as [number, number, number],
   quest_board: [4.5, 2.2, 4.5] as [number, number, number],
 };
+
+export interface FastTravelSignpostDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  pos: [number, number, number];
+  spawn: [number, number, number];
+  accentColor: string;
+}
+
+export const FAST_TRAVEL_SIGNPOSTS: FastTravelSignpostDef[] = [
+  {
+    id: "plaza",
+    name: "Mochi Plaza",
+    subtitle: "Bakery, Craft Gazebo & Cabins",
+    pos: [4.8, 2.2, 8.6],
+    spawn: [2.5, 2.2, 8.2],
+    accentColor: "#ee7868",
+  },
+  {
+    id: "beach",
+    name: "Sunbeam Pier",
+    subtitle: "Golden beach & fishing pier",
+    pos: [3.4, 1.35, 24.8],
+    spawn: [0, 1.35, 22.8],
+    accentColor: "#f2a944",
+  },
+  {
+    id: "sanctuary",
+    name: "Sakura Sanctuary",
+    subtitle: "Cherry-blossom shrine island",
+    pos: [-44, 5.4, -33],
+    spawn: [-46, 5.4, -34.5],
+    accentColor: "#f58eb2",
+  },
+  {
+    id: "atoll",
+    name: "Cloudberry Atoll",
+    subtitle: "Picnic pavilion & bounce cloud",
+    pos: [-39, 2.3, 35],
+    spawn: [-41, 2.3, 36.5],
+    accentColor: "#f59e62",
+  },
+  {
+    id: "spire",
+    name: "Moonrise Spire",
+    subtitle: "Lofty glide arch & star rings",
+    pos: [50, 4.6, -12],
+    spawn: [53, 13.8, -24],
+    accentColor: "#7f8cf7",
+  },
+];
+
+export interface FishingSpotDef {
+  id: string;
+  name: string;
+  pos: [number, number, number];
+  castOffset: [number, number];
+  fishPool: string[];
+}
+
+export const FISHING_SPOTS: FishingSpotDef[] = [
+  {
+    id: "pier_end",
+    name: "Sunbeam Pier End",
+    pos: [0, 0.94, 42.2],
+    castOffset: [0, 4.2],
+    fishPool: ["sunbeam_koi", "lagoon_tang", "starlight_ray"],
+  },
+  {
+    id: "reef_cay",
+    name: "Starfish Reef Shallows",
+    pos: [6.2, 0.85, 56],
+    castOffset: [3.8, 0.4],
+    fishPool: ["lagoon_tang", "starlight_ray", "mochi_puffer"],
+  },
+  {
+    id: "atoll_cove",
+    name: "Cloudberry Tidal Cove",
+    pos: [-36.5, 1.0, 38],
+    castOffset: [3.5, 3.2],
+    fishPool: ["mochi_puffer", "sunbeam_koi", "lagoon_tang"],
+  },
+  {
+    id: "sakura_cove",
+    name: "Sakura Sanctuary Dock",
+    pos: [-39.0, 3.0, -32.0],
+    castOffset: [4.2, -1.8],
+    fishPool: ["sakura_betta", "sunbeam_koi", "mochi_puffer"],
+  },
+];
+
+export const GLIDE_RINGS: Array<[number, number, number]> = [
+  [47, 15.2, -20],
+  [37, 13.4, -14],
+  [27, 11.6, -9],
+  [18, 9.6, -4],
+  [10, 7.4, 0],
+  [3, 5.2, 2],
+];
+
+export interface StoryBellDef {
+  id: "hearth" | "tide" | "blossom" | "breeze" | "starlight";
+  chapter: 1 | 2 | 3 | 4 | 5;
+  name: string;
+  pos: [number, number, number];
+  color: string;
+}
+
+export const STORY_BELLS: StoryBellDef[] = [
+  { id: "hearth", chapter: 1, name: "Hearth Bell", pos: [0, 2.2, -2.2], color: "#f6a96e" },
+  { id: "tide", chapter: 2, name: "Tide Bell", pos: [0, 1.6, 54.5], color: "#68d3e8" },
+  { id: "blossom", chapter: 3, name: "Blossom Bell", pos: [-46.2, 5.4, -41.5], color: "#f79ec4" },
+  { id: "breeze", chapter: 4, name: "Breeze Bell", pos: [-47.5, 2.3, 34.5], color: "#7ad9a8" },
+  { id: "starlight", chapter: 5, name: "Starlight Bell", pos: [61.2, 13.8, -23.5], color: "#ffd86b" },
+];

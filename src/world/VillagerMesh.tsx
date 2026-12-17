@@ -4,9 +4,46 @@ import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { VILLAGER_LIST } from "../data/villagers";
 import { useCustomAsset } from "./CustomAssetLoader";
-import { playerPosRef } from "./sharedRefs";
+import { playerPosRef, villagerLivePosRef } from "./sharedRefs";
+import { getWalkableHeight } from "./terrain";
 import { useGameStore } from "../store/useGameStore";
-import type { VillagerDef } from "../types/game";
+import type { TimeOfDay, VillagerDef, VillagerId } from "../types/game";
+
+const VILLAGER_SCHEDULES: Record<
+  VillagerId,
+  Record<TimeOfDay | "festival", [number, number]>
+> = {
+  biscuit: {
+    morning: [-5.8, -1.6],
+    sunset: [-2.8, 3.2],
+    starlight: [-3.5, 0.2],
+    festival: [-2.9, 0.4],
+  },
+  pip: {
+    morning: [3.2, 22.8],
+    sunset: [1.6, 31.5],
+    starlight: [16.5, 16.5],
+    festival: [2.8, 0.5],
+  },
+  mallow: {
+    morning: [20.5, -18.8],
+    sunset: [53.5, -22.0],
+    starlight: [21.5, -18.5],
+    festival: [2.6, 4.2],
+  },
+  clover: {
+    morning: [-20.5, -8.5],
+    sunset: [-46.0, -35.0],
+    starlight: [-15.5, -6.5],
+    festival: [-2.6, 4.2],
+  },
+  koji: {
+    morning: [6.8, -1.5],
+    sunset: [-40.5, 34.0],
+    starlight: [4.2, 0.5],
+    festival: [0, 5.4],
+  },
+};
 
 function VillagerCharacter({ villager }: { villager: VillagerDef }) {
   const custom = useCustomAsset(villager.id);
@@ -14,33 +51,65 @@ function VillagerCharacter({ villager }: { villager: VillagerDef }) {
   const villagerState = useGameStore((s) => s.villagers[villager.id]);
   const quests = useGameStore((s) => s.quests);
   const started = useGameStore((s) => s.started);
+  const timeOfDay = useGameStore((s) => s.timeOfDay);
+  const festivalActive = useGameStore((s) => s.story.festivalActive);
 
   const groupRef = useRef<THREE.Group>(null);
+  const posRef = useRef(new THREE.Vector3(...villager.homePos));
   const [isNear, setIsNear] = useState(false);
 
   const hasClaimable = quests.some(
     (q) => q.giverId === villager.id && q.completed && !q.claimed,
   );
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, rawDt) => {
     const g = groupRef.current;
     if (!g) return;
+    const dt = Math.min(rawDt, 0.05);
     const t = clock.getElapsedTime();
-    g.position.y = villager.homePos[1] + Math.sin(t * 2.2 + villager.homePos[0]) * 0.04;
 
-    const dx = playerPosRef.current.x - villager.homePos[0];
-    const dz = playerPosRef.current.z - villager.homePos[2];
+    const scheduleKey: TimeOfDay | "festival" = festivalActive ? "festival" : timeOfDay;
+    const [tx, tz] = VILLAGER_SCHEDULES[villager.id][scheduleKey];
+    const toTargetX = tx - posRef.current.x;
+    const toTargetZ = tz - posRef.current.z;
+    const targetDist = Math.hypot(toTargetX, toTargetZ);
+
+    let walking = false;
+    if (targetDist > 0.12) {
+      walking = true;
+      const step = Math.min(targetDist, dt * 2.6);
+      posRef.current.x += (toTargetX / targetDist) * step;
+      posRef.current.z += (toTargetZ / targetDist) * step;
+    }
+
+    const groundY = getWalkableHeight(posRef.current.x, posRef.current.z);
+    posRef.current.y = groundY;
+    villagerLivePosRef[villager.id].copy(posRef.current);
+
+    const bob = walking
+      ? Math.abs(Math.sin(t * 7.5 + villager.homePos[0])) * 0.08
+      : Math.sin(t * 2.2 + villager.homePos[0]) * 0.04;
+    g.position.set(posRef.current.x, groundY + bob, posRef.current.z);
+
+    const dx = playerPosRef.current.x - posRef.current.x;
+    const dz = playerPosRef.current.z - posRef.current.z;
     const dist = Math.hypot(dx, dz);
 
     const nearNow = started && dist < 6.0;
     if (nearNow !== isNear) setIsNear(nearNow);
 
-    if (dist < 7.5) {
+    if (dist < 4.5) {
       const targetYaw = Math.atan2(dx, dz);
       let diff = targetYaw - g.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      g.rotation.y += diff * 0.08;
+      g.rotation.y += diff * 0.1;
+    } else if (walking) {
+      const moveYaw = Math.atan2(toTargetX, toTargetZ);
+      let diff = moveYaw - g.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      g.rotation.y += diff * 0.1;
     }
   });
 

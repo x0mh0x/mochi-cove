@@ -960,3 +960,509 @@ textarea {
     transform: translateX(0);
   }
 }
+
+/* Shared Small Badges & Sections */
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--butter);
+  border: 1.5px solid var(--butter-deep);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.section-label {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.empty-state-box {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--cream);
+  border: 2px dashed var(--border-warm);
+  color: var(--ink-soft);
+  font-size: 14px;
+  text-align: center;
+}
+
+.keycap.sm {
+  font-size: 11px;
+  padding: 1px 6px;
+}
+
+/* Tool Quick-Bar & Stamina Meter */
+.tool-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 7px 12px;
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.94);
+  border: 2px solid var(--border-warm);
+  box-shadow: 0 5px 0 rgba(59, 43, 35, 0.11);
+}
+
+.tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.tool-chip:hover {
+  transform: translateY(-1px);
+}
+
+.tool-chip.active {
+  background: var(--butter);
+  border-color: var(--butter-deep);
+}
+
+.stamina-meter {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.92);
+  border: 2px solid var(--border-warm);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stamina-track {
+  width: 110px;
+  height: 9px;
+  border-radius: 999px;
+  background: #eaded0;
+  overflow: hidden;
+}
+
+.stamina-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--mint), var(--sky));
+  transition: width 0.08s linear;
+}
+
+/* Glide Challenge Banner */
+.glide-hud-banner {
+  align-self: center;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 251, 232, 0.96);
+  border: 2px solid var(--butter-deep);
+  box-shadow: 0 5px 0 rgba(59, 43, 35, 0.12);
+  font-family: var(--font-display);
+  font-size: 14px;
+}
+
+/* Fishing Overlay */
+.fishing-overlay {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(400px, calc(100vw - 32px));
+  padding: 14px 18px;
+  border-radius: 22px;
+  background: rgba(255, 253, 248, 0.96);
+  border: 2.5px solid var(--sky-deep);
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fishing-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fishing-status {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.fishing-bite-box {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.fishing-bite-alert {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--coral-deep);
+}
+
+.bite-bar-track {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: #eaded0;
+  overflow: hidden;
+  border: 1.5px solid var(--border-warm);
+}
+
+.bite-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--coral), var(--butter-deep));
+  transition: width 0.05s linear;
+}
+
+.fishing-caught-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.caught-fish-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #effbf5;
+  border: 1.5px solid var(--mint);
+}
+
+/* Island Map Modal */
+.map-legend-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.map-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.map-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1.5px solid var(--ink);
+}
+
+.map-dot.player {
+  background: #ffffff;
+  border-color: var(--sky-deep);
+}
+.map-dot.signpost {
+  background: var(--coral);
+}
+.map-dot.bell-lit {
+  background: var(--butter);
+}
+.map-dot.villager {
+  background: var(--mint);
+}
+
+.island-map-frame {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid var(--border-warm);
+  background: #bfefff;
+}
+
+.island-map-svg {
+  display: block;
+  width: 100%;
+  max-height: 310px;
+}
+
+.map-signpost-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.map-signpost-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 2px solid var(--border-warm);
+  background: var(--cream);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-signpost-card:hover {
+  background: #fff;
+  border-color: var(--sky);
+}
+
+.map-sign-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.map-sign-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.map-sign-info strong {
+  font-size: 13.5px;
+}
+
+.map-sign-info small {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+/* Story Modal */
+.story-bell-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.story-bell-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--border-warm);
+  background: var(--cream);
+  color: var(--ink-soft);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.story-bell-pill.lit {
+  background: #fff8df;
+  border-color: var(--butter-deep);
+  color: var(--ink);
+}
+
+.story-bell-pill.active {
+  background: var(--coral);
+  border-color: var(--coral-deep);
+  color: #fff;
+}
+
+.story-chapter-box {
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--cream);
+  border: 2px solid var(--border-warm);
+}
+
+.story-chapter-box.finale {
+  background: linear-gradient(135deg, #fff8df, #ffeef4);
+  border-color: var(--butter-deep);
+}
+
+.story-chapter-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.speaker-chip {
+  padding: 4px 11px;
+  border-radius: 999px;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.story-chapter-box h3 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+
+.story-narrative {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.story-objective-box {
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: #eef8fd;
+  border: 1.5px solid var(--sky);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13.5px;
+  margin-bottom: 12px;
+}
+
+.story-rewards-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.item-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1.5px solid var(--border-warm);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Cabin Guestbook Modal */
+.guestbook-cabins-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.guestbook-cabin-card {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--cream);
+  border: 2px solid var(--border-warm);
+  cursor: pointer;
+}
+
+.guestbook-cabin-card.selected {
+  border-color: var(--sky-deep);
+  background: #f2faff;
+}
+
+.cabin-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.milestone-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.milestone-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #efe6db;
+  color: var(--ink-muted);
+}
+
+.milestone-chip.done {
+  background: #dff8ea;
+  color: #216e48;
+  border: 1px solid var(--mint);
+}
+
+.guestbook-invite-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fff9ec;
+  border: 1.5px solid var(--butter-deep);
+}
+
+.guestbook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guestbook-entry-card {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--cream);
+  border: 2px solid var(--border-warm);
+}
+
+.guestbook-entry-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.villager-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.guestbook-entry-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--ink);
+  font-style: italic;
+}

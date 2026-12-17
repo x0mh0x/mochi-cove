@@ -99,6 +99,55 @@ function samplePastelClayColor(slotId: string, t: number, out: THREE.Color): voi
       else if (t >= 0.26 && t <= 0.42) out.set("#a8744e");
       else out.set("#e8a05a");
       return;
+    case "cinnapup":
+      if (t >= 0.36 && t <= 0.48) out.set("#7cc9f7");
+      else out.set("#ffffff");
+      return;
+    case "craft_gazebo":
+      if (t < 0.6) out.set("#c99362");
+      else out.set("#5bb88a");
+      return;
+    case "observatory":
+      if (t < 0.55) out.set("#e8dff5");
+      else out.set("#8d72d9");
+      return;
+    case "sakura_arch":
+      if (t < 0.72) out.set("#f287aa");
+      else out.set("#e86f98");
+      return;
+    case "picnic_pavilion":
+      if (t < 0.55) out.set("#ffd8e4");
+      else out.set("#f59e62");
+      return;
+    case "fountain":
+      if (t > 0.78) out.set("#f7a8b8");
+      else if (t >= 0.22 && t <= 0.35) out.set("#67d5e8");
+      else out.set("#f5ebe0");
+      return;
+    case "picnic_table":
+      if (t > 0.68) out.set("#ffd6e0");
+      else out.set("#c99362");
+      return;
+    case "blossom_pergola":
+      if (t < 0.68) out.set("#b9855a");
+      else out.set("#f9a8c4");
+      return;
+    case "hot_tub":
+      if (t > 0.72) out.set("#8ef0e6");
+      else out.set("#b9855a");
+      return;
+    case "mochi_plushie":
+      if (t >= 0.36 && t <= 0.5) out.set("#7cc9f7");
+      else out.set("#fffaf5");
+      return;
+    case "signpost":
+      if (t > 0.55) out.set("#f2b679");
+      else out.set("#9e7147");
+      return;
+    case "star_lantern":
+      if (t > 0.5) out.set("#ffe178");
+      else out.set("#d9a973");
+      return;
     default:
       C_TMP_A.set("#f8dbc6");
       C_TMP_B.set("#fff3e6");
@@ -175,8 +224,8 @@ function loadGlb(url: string, slotId: string): Promise<THREE.Group | null> {
         scene.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
+            mesh.castShadow = slotId !== "palm_tree" && slotId !== "sakura_tree";
+            mesh.receiveShadow = false;
             if (!mesh.geometry.attributes.normal) {
               mesh.geometry.computeVertexNormals();
             }
@@ -201,18 +250,18 @@ function loadGlb(url: string, slotId: string): Promise<THREE.Group | null> {
  * (either via drag-and-drop override in Asset Studio or `public/assets/manifest.json`),
  * or null so the procedural stylized 3D fallback renders instead.
  */
-export function useCustomAsset(slotId: string): THREE.Group | null {
+export function useCustomAsset(slotId: string, enabled = true): THREE.Group | null {
   const overrideUrl = useGameStore((s) => s.customGlbOverrides[slotId]);
   const manifestUrl = useGameStore(
     (s) => s.manifestAssets.props[slotId] ?? s.manifestAssets.villagers[slotId],
   );
-  const url = overrideUrl || manifestUrl;
+  const url = enabled ? overrideUrl || manifestUrl : undefined;
 
   const [template, setTemplate] = useState<THREE.Group | null>(null);
 
   useEffect(() => {
     let active = true;
-    if (!url) {
+    if (!url || !enabled) {
       setTemplate(null);
       return;
     }
@@ -222,7 +271,7 @@ export function useCustomAsset(slotId: string): THREE.Group | null {
     return () => {
       active = false;
     };
-  }, [url, slotId]);
+  }, [url, slotId, enabled]);
 
-  return useMemo(() => (template ? template.clone(true) : null), [template]);
+  return useMemo(() => (enabled && template ? template.clone(true) : null), [enabled, template]);
 }

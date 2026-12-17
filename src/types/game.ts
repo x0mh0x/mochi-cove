@@ -2,6 +2,12 @@ export type Species = "cinnapup" | "bunny" | "cat" | "bear" | "frog";
 
 export type TimeOfDay = "morning" | "sunset" | "starlight";
 
+export type WeatherType = "sunny" | "sakura" | "rain" | "meteor";
+
+export type ActiveTool = "hands" | "rod" | "net";
+
+export type StoryChapterId = 1 | 2 | 3 | 4 | 5;
+
 export type BiomeId =
   | "beach"
   | "village"
@@ -22,7 +28,10 @@ export type ActiveModal =
   | "quests"
   | "friends"
   | "postcards"
-  | "settings";
+  | "settings"
+  | "map"
+  | "story"
+  | "guestbook";
 
 export interface PlayerAppearance {
   name: string;
@@ -31,14 +40,19 @@ export interface PlayerAppearance {
   scarfColor: string;
 }
 
-export type ItemCategory = "resource" | "critter" | "treat" | "furniture";
+export type ItemCategory = "resource" | "critter" | "fish" | "treat" | "furniture" | "relic";
 
 export type FurnitureMeshType =
   | "driftwood_lantern"
   | "shell_windchime"
   | "sakura_rug"
   | "cozy_armchair"
-  | "starlight_telescope";
+  | "starlight_telescope"
+  | "picnic_table"
+  | "blossom_pergola"
+  | "hot_tub"
+  | "mochi_plushie"
+  | "starlight_trophy";
 
 export interface ItemDef {
   id: string;
@@ -124,7 +138,16 @@ export interface GossipEntry {
   timestamp: number;
 }
 
-export type QuestObjectiveType = "gather" | "craft" | "gift" | "photo" | "decorate";
+export type QuestObjectiveType =
+  | "gather"
+  | "craft"
+  | "gift"
+  | "photo"
+  | "decorate"
+  | "fish"
+  | "catch"
+  | "glide"
+  | "bell";
 
 export interface QuestDef {
   id: string;
@@ -140,6 +163,41 @@ export interface QuestDef {
   completed: boolean;
   claimed: boolean;
   isAiGenerated?: boolean;
+}
+
+export interface StoryState {
+  chapter: StoryChapterId;
+  completedChapters: StoryChapterId[];
+  awakenedBells: string[];
+  introSeen: boolean;
+  festivalActive: boolean;
+  pendingStoryModal: StoryChapterId | "finale" | null;
+}
+
+export interface GuestbookEntry {
+  id: string;
+  authorId: VillagerId;
+  plotId: "meadow_cabin" | "breeze_cabin";
+  milestoneScore: number;
+  note: string;
+  timestamp: number;
+}
+
+export interface FishingSession {
+  phase: "idle" | "casting" | "waiting" | "biting" | "caught" | "missed";
+  spotName: string;
+  fishId?: string;
+  biteStartedAt?: number;
+  biteWindowMs?: number;
+}
+
+export interface GlideChallengeState {
+  active: boolean;
+  ringsCleared: number;
+  totalRings: number;
+  timeLeft: number;
+  bestTime: number | null;
+  completedCount: number;
 }
 
 export interface PostcardEntry {
@@ -173,4 +231,8 @@ export type InteractableTarget =
   | { kind: "villager"; id: VillagerId; label: string; distance: number }
   | { kind: "station"; id: "bakery" | "workbench" | "quest_board"; label: string; distance: number }
   | { kind: "cabin"; id: "meadow_cabin" | "breeze_cabin"; label: string; distance: number }
-  | { kind: "collectible"; id: string; itemId: string; label: string; distance: number };
+  | { kind: "collectible"; id: string; itemId: string; label: string; distance: number }
+  | { kind: "signpost"; id: string; label: string; distance: number }
+  | { kind: "fishing_spot"; id: string; label: string; distance: number }
+  | { kind: "bell"; id: string; label: string; distance: number }
+  | { kind: "glide_start"; id: string; label: string; distance: number };

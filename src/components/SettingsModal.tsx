@@ -24,6 +24,18 @@ const ASSET_SLOTS: Array<{ id: string; label: string; hint: string }> = [
   { id: "koji", label: "Koji (Carpenter Shiba)", hint: "Villager character (~1.8 units tall)" },
   { id: "palm_tree", label: "Coastal Palm Tree", hint: "Foliage prop (~3 units tall)" },
   { id: "sakura_tree", label: "Sakura Puff Tree", hint: "Foliage prop (~3.5 units tall)" },
+  { id: "cinnapup", label: "Cloud Pup Hero", hint: "Playable hero character (~1.7 units tall)" },
+  { id: "craft_gazebo", label: "Craft Gazebo", hint: "Workbench pavilion (~4 units wide)" },
+  { id: "observatory", label: "Starlight Observatory", hint: "Peak telescope gazebo (~3.8 units wide)" },
+  { id: "sakura_arch", label: "Sakura Sanctuary Arch", hint: "Pink torii blossom arch (~4.2 units tall)" },
+  { id: "picnic_pavilion", label: "Cloudberry Picnic Pavilion", hint: "Cozy coastal pavilion (~3.6 units wide)" },
+  { id: "fountain", label: "Mochi Plaza Fountain", hint: "Centerpiece plaza fountain (~3.4 units wide)" },
+  { id: "picnic_table", label: "Pastel Picnic Table", hint: "Cabin decor furniture (~1.4 units wide)" },
+  { id: "blossom_pergola", label: "Blossom Pergola", hint: "Cabin decor trellis (~1.8 units tall)" },
+  { id: "hot_tub", label: "Cedar Yuzu Hot Tub", hint: "Cabin decor soak tub (~1.8 units wide)" },
+  { id: "mochi_plushie", label: "Cloud Pup Plushie", hint: "Cabin decor giant plushie (~1 unit tall)" },
+  { id: "signpost", label: "Fast-Travel Signpost", hint: "Island directional signpost (~1.9 units tall)" },
+  { id: "star_lantern", label: "Star-Lantern Topper", hint: "Story bell shrine star lantern (~1.5 units tall)" },
 ];
 
 export function SettingsModal() {

@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Stars } from "@react-three/drei";
 import * as THREE from "three";
 import { TerrainMesh } from "./TerrainMesh";
+import { SkyAndWeather } from "./SkyAndWeather";
 import { IslandProps } from "./IslandProps";
 import { VillagerMeshes } from "./VillagerMesh";
 import { Collectibles } from "./Collectibles";
@@ -72,13 +73,28 @@ function SceneBridge() {
 
 export function IslandScene() {
   const timeOfDay = useGameStore((s) => s.timeOfDay);
+  const [isVisible, setIsVisible] = useState(() =>
+    typeof document === "undefined" ? true : document.visibilityState !== "hidden",
+  );
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      setIsVisible(document.visibilityState !== "hidden");
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
+
   const pal = SKY_PALETTE[timeOfDay];
 
   return (
     <div className="canvas-shell">
       <Canvas
         shadows
-        dpr={[1, 2]}
+        frameloop={isVisible ? "always" : "never"}
+        dpr={[1, 1.5]}
         camera={{ fov: 48, near: 0.2, far: 420, position: [0, 18, 46] }}
         gl={{
           preserveDrawingBuffer: true,
@@ -96,8 +112,8 @@ export function IslandScene() {
           color={pal.sunColor}
           intensity={pal.sunIntensity}
           castShadow
-          shadow-mapSize-width={2048}
-          shadow-mapSize-height={2048}
+          shadow-mapSize-width={1024}
+          shadow-mapSize-height={1024}
           shadow-camera-near={1}
           shadow-camera-far={220}
           shadow-camera-left={-88}
@@ -111,6 +127,7 @@ export function IslandScene() {
           <Stars radius={150} depth={45} count={2000} factor={3.4} saturation={0.4} fade speed={0.5} />
         )}
 
+        <SkyAndWeather />
         <SceneBridge />
         <TerrainMesh />
         <IslandProps />

@@ -1,11 +1,16 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useCustomAsset } from "./CustomAssetLoader";
 import {
   CABIN_PLOTS,
   CLOUD_JUMP_PADS,
+  FAST_TRAVEL_SIGNPOSTS,
+  FISHING_SPOTS,
+  GLIDE_RINGS,
   ISLAND_OBSTACLES,
   STATION_LOCATIONS,
+  STORY_BELLS,
   WATER_LEVEL,
   WORLD_PLAY_LIMIT,
   getBiomeAt,
@@ -13,17 +18,30 @@ import {
   getWalkableHeight,
 } from "./terrain";
 import { VILLAGER_LIST } from "../data/villagers";
-import { mobileInputRef, playerPosRef, playerYawRef } from "./sharedRefs";
+import {
+  glideTriggerRef,
+  mobileInputRef,
+  netSwingRef,
+  playerPosRef,
+  playerStaminaRef,
+  playerYawRef,
+  teleportRequestRef,
+  villagerLivePosRef,
+} from "./sharedRefs";
 import { useGameStore } from "../store/useGameStore";
 import { cozyAudio } from "../services/audio";
 import type { InteractableTarget } from "../types/game";
 
 export function PlayerController() {
   const { camera, gl } = useThree();
+  const customCinnapup = useCustomAsset("cinnapup");
   const started = useGameStore((s) => s.started);
   const appearance = useGameStore((s) => s.playerAppearance);
   const activeModal = useGameStore((s) => s.activeModal);
   const photoMode = useGameStore((s) => s.photoMode);
+  const activeTool = useGameStore((s) => s.activeTool);
+  const fishing = useGameStore((s) => s.fishing);
+  const glideChallenge = useGameStore((s) => s.glideChallenge);
   const setCurrentBiome = useGameStore((s) => s.setCurrentBiome);
   const setNearestInteractable = useGameStore((s) => s.setNearestInteractable);
   const openVillagerDialogue = useGameStore((s) => s.openVillagerDialogue);
@@ -31,6 +49,11 @@ export function PlayerController() {
   const enterDecorMode = useGameStore((s) => s.enterDecorMode);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const markMoved = useGameStore((s) => s.markMoved);
+  const startFishing = useGameStore((s) => s.startFishing);
+  const startGlideChallenge = useGameStore((s) => s.startGlideChallenge);
+  const hitGlideRing = useGameStore((s) => s.hitGlideRing);
+  const tickGlideChallenge = useGameStore((s) => s.tickGlideChallenge);
+  const awakenStoryBell = useGameStore((s) => s.awakenStoryBell);
 
   const playerGroupRef = useRef<THREE.Group>(null);
   const leftFootRef = useRef<THREE.Mesh>(null);
@@ -41,6 +64,10 @@ export function PlayerController() {
   const rightEarRef = useRef<THREE.Group>(null);
   const earSparkleRef = useRef<THREE.Group>(null);
   const gliderRef = useRef<THREE.Group>(null);
+  const netPivotRef = useRef<THREE.Group>(null);
+  const rodPivotRef = useRef<THREE.Group>(null);
+  const bobberRef = useRef<THREE.Group>(null);
+  const rippleRef = useRef<THREE.Mesh>(null);
 
   const keysRef = useRef<Record<string, boolean>>({});
   const velYRef = useRef(0);
@@ -54,6 +81,7 @@ export function PlayerController() {
   const lastPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const nearestRef = useRef<InteractableTarget | null>(null);
   const lastInteractKeyRef = useRef(false);
+  const glideTickAccumRef = useRef(0);
 
   const isCinnapup = appearance.species === "cinnapup";
 
@@ -92,19 +120,83 @@ export function PlayerController() {
     };
   }, [gl]);
 
+  const triggerInteract = (target: InteractableTarget | null) => {
+    if (!target) return;
+    if (target.kind === "villager") {
+      openVillagerDialogue(target.id);
+    } else if (target.kind === "station") {
+      if (target.id === "bakery") openCraftModal("bakery");
+      else if (target.id === "workbench") openCraftModal("workbench");
+      else setActiveModal("quests");
+    } else if (target.kind === "cabin") {
+      enterDecorMode(target.id);
+    } else if (target.kind === "signpost") {
+      cozyAudio.playDialogueBlip();
+      setActiveModal("map");
+    } else if (target.kind === "fishing_spot") {
+      const spot = FISHING_SPOTS.find((f) => f.id === target.id);
+      startFishing(spot?.name ?? "Sunbeam Pier");
+    } else if (target.kind === "bell") {
+      const isAwakened = useGameStore.getState().story.awakenedBells.includes(target.id);
+      if (isAwakened) {
+        cozyAudio.playBellChime();
+      } else {
+        awakenStoryBell(target.id);
+      }
+    } else if (target.kind === "glide_start") {
+      glideTriggerRef.shouldStart = true;
+    }
+  };
+
   // Keyboard bindings
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       keysRef.current[e.code] = true;
-      if (e.code === "KeyR" && useGameStore.getState().decorMode) {
-        useGameStore.getState().rotateDecor();
+      const s = useGameStore.getState();
+
+      if (e.code === "KeyM" && s.started) {
+        e.preventDefault();
+        s.setActiveModal(s.activeModal === "map" ? null : "map");
+        return;
       }
       if (e.code === "Escape") {
-        const s = useGameStore.getState();
         if (s.activeModal) s.setActiveModal(null);
+        else if (s.fishing.phase !== "idle") s.cancelFishing();
         else if (s.decorMode) s.exitDecorMode();
         else if (s.photoMode) s.exitPhotoMode();
+        return;
+      }
+
+      if (!s.started || s.activeModal !== null) return;
+
+      if (e.code === "Digit1") s.setActiveTool("hands");
+      else if (e.code === "Digit2") s.setActiveTool("rod");
+      else if (e.code === "Digit3") s.setActiveTool("net");
+      else if (e.code === "KeyF") {
+        if (s.activeTool === "net") {
+          netSwingRef.triggeredAt = Date.now();
+          netSwingRef.activeUntil = Date.now() + 450;
+          cozyAudio.playNetSwing();
+        } else if (s.activeTool === "rod" && s.fishing.phase === "idle") {
+          const nearSpot = FISHING_SPOTS.find(
+            (sp) => Math.hypot(playerPosRef.current.x - sp.pos[0], playerPosRef.current.z - sp.pos[2]) < 5.5,
+          );
+          const frontX = playerPosRef.current.x + Math.sin(playerYawRef.current) * 2.4;
+          const frontZ = playerPosRef.current.z + Math.cos(playerYawRef.current) * 2.4;
+          const nearWater =
+            getTerrainHeight(frontX, frontZ) < WATER_LEVEL + 0.15 ||
+            getTerrainHeight(playerPosRef.current.x, playerPosRef.current.z) < WATER_LEVEL + 0.25;
+          if (nearSpot || nearWater) {
+            s.startFishing(nearSpot?.name ?? "Mochi Shoreline");
+          } else {
+            s.pushToast("Stand near a bubbly Fishing Spot or water's edge to cast!", "sky");
+          }
+        } else if (s.activeTool === "hands") {
+          triggerInteract(nearestRef.current);
+        }
+      } else if (e.code === "KeyR" && s.decorMode) {
+        s.rotateDecor();
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -117,18 +209,6 @@ export function PlayerController() {
       window.removeEventListener("keyup", onKeyUp);
     };
   }, []);
-
-  const triggerInteract = (target: InteractableTarget | null) => {
-    if (!target) return;
-    if (target.kind === "villager") openVillagerDialogue(target.id);
-    else if (target.kind === "station") {
-      if (target.id === "bakery") openCraftModal("bakery");
-      else if (target.id === "workbench") openCraftModal("workbench");
-      else setActiveModal("quests");
-    } else if (target.kind === "cabin") {
-      enterDecorMode(target.id);
-    }
-  };
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -146,11 +226,44 @@ export function PlayerController() {
       return;
     }
 
+    // Fast-travel teleport request
+    if (teleportRequestRef.current) {
+      const req = teleportRequestRef.current;
+      teleportRequestRef.current = null;
+      const safeY = Math.max(req.y, getWalkableHeight(req.x, req.z));
+      playerPosRef.current.set(req.x, safeY, req.z);
+      velYRef.current = 0;
+      groundedRef.current = true;
+      glidingRef.current = false;
+      playerStaminaRef.current = 100;
+      camera.position.set(
+        req.x + Math.sin(camYawRef.current) * camDistRef.current,
+        safeY + 4.5,
+        req.z + Math.cos(camYawRef.current) * camDistRef.current,
+      );
+      cozyAudio.playTeleport();
+    }
+
+    // Moonrise Glide Trial launch trigger
+    if (glideTriggerRef.shouldStart) {
+      glideTriggerRef.shouldStart = false;
+      const launchY = getTerrainHeight(58, -26) + 0.25;
+      playerPosRef.current.set(58, launchY, -26);
+      playerYawRef.current = -2.1;
+      velYRef.current = 7.5;
+      groundedRef.current = false;
+      glidingRef.current = true;
+      playerStaminaRef.current = 100;
+      glideTickAccumRef.current = 0;
+      startGlideChallenge();
+      cozyAudio.playGlide();
+    }
+
     const keys = keysRef.current;
-    const modalBlocking = activeModal !== null;
+    const modalBlocking = activeModal !== null || fishing.phase !== "idle";
 
     // Keyboard camera orbit with Q / C
-    if (!modalBlocking) {
+    if (activeModal === null) {
       if (keys["KeyQ"]) camYawRef.current += dt * 1.9;
       if (keys["KeyC"]) camYawRef.current -= dt * 1.9;
     }
@@ -166,8 +279,9 @@ export function PlayerController() {
       iz += mobileInputRef.moveZ;
     }
 
-    const sprinting =
+    const wantSprint =
       !modalBlocking && (Boolean(keys["ShiftLeft"]) || Boolean(keys["ShiftRight"]));
+    const sprinting = wantSprint && playerStaminaRef.current > 2;
 
     const mag = Math.hypot(ix, iz);
     const moving = mag > 0.08;
@@ -182,7 +296,7 @@ export function PlayerController() {
       const worldX = nx * cosY + nz * sinY;
       const worldZ = -nx * sinY + nz * cosY;
 
-      const speed = glidingRef.current ? 11.8 : sprinting ? 11.6 : 8.2;
+      const speed = glidingRef.current ? 12.2 : sprinting ? 11.6 : 8.2;
       playerPosRef.current.x += worldX * speed * dt;
       playerPosRef.current.z += worldZ * speed * dt;
 
@@ -249,15 +363,29 @@ export function PlayerController() {
       ) {
         velYRef.current = pad.boostVel;
         groundedRef.current = false;
+        playerStaminaRef.current = Math.min(100, playerStaminaRef.current + 30);
         cozyAudio.playJump();
         break;
       }
     }
 
     const wasGliding = glidingRef.current;
-    glidingRef.current = !groundedRef.current && velYRef.current < 0.2 && spaceHeld;
+    glidingRef.current =
+      !groundedRef.current && velYRef.current < 0.2 && spaceHeld && playerStaminaRef.current > 1;
     if (glidingRef.current && !wasGliding) {
       cozyAudio.playGlide();
+    }
+
+    // Stamina drain / regen
+    if (moving && sprinting && groundedRef.current) {
+      playerStaminaRef.current = Math.max(0, playerStaminaRef.current - 18 * dt);
+    } else if (glidingRef.current) {
+      playerStaminaRef.current = Math.max(0, playerStaminaRef.current - 11 * dt);
+    } else {
+      playerStaminaRef.current = Math.min(
+        100,
+        playerStaminaRef.current + (groundedRef.current ? 26 : 6) * dt,
+      );
     }
 
     const gravity = glidingRef.current ? -4.2 : -22.0;
@@ -274,7 +402,29 @@ export function PlayerController() {
       groundedRef.current = false;
     }
 
-    // Apply transform & limb/ear animation to player mesh
+    // Moonrise Glide Challenge tick & ring collision
+    if (glideChallenge.active) {
+      glideTickAccumRef.current += dt;
+      if (glideTickAccumRef.current >= 0.1) {
+        tickGlideChallenge(glideTickAccumRef.current);
+        glideTickAccumRef.current = 0;
+      }
+      const nextRing = GLIDE_RINGS[glideChallenge.ringsCleared];
+      if (nextRing) {
+        const dRing = Math.hypot(
+          playerPosRef.current.x - nextRing[0],
+          playerPosRef.current.y + 0.7 - nextRing[1],
+          playerPosRef.current.z - nextRing[2],
+        );
+        if (dRing < 3.2) {
+          hitGlideRing(glideChallenge.ringsCleared);
+          velYRef.current = Math.max(velYRef.current, 4.8);
+          playerStaminaRef.current = Math.min(100, playerStaminaRef.current + 35);
+        }
+      }
+    }
+
+    // Apply transform & limb/ear/tool/ripple animation to player mesh
     const pg = playerGroupRef.current;
     if (pg) {
       const swimBob =
@@ -333,6 +483,49 @@ export function PlayerController() {
           earSparkleRef.current.position.y = 1.05 + Math.sin(t * 12) * 0.08;
         }
       }
+
+      if (netPivotRef.current) {
+        const now = Date.now();
+        if (netSwingRef.activeUntil > now) {
+          const progress = Math.min(1, Math.max(0, (now - netSwingRef.triggeredAt) / 450));
+          netPivotRef.current.rotation.x = Math.sin(progress * Math.PI) * 1.45;
+          netPivotRef.current.rotation.z = -Math.sin(progress * Math.PI) * 0.35;
+        } else {
+          netPivotRef.current.rotation.x = Math.sin(t * 2.2) * 0.06;
+          netPivotRef.current.rotation.z = 0;
+        }
+      }
+
+      if (rodPivotRef.current) {
+        rodPivotRef.current.rotation.x =
+          fishing.phase === "biting"
+            ? 0.25 + Math.sin(t * 22) * 0.14
+            : fishing.phase !== "idle"
+              ? 0.32
+              : Math.sin(t * 2) * 0.05;
+      }
+
+      if (bobberRef.current) {
+        const activeFish = fishing.phase !== "idle";
+        bobberRef.current.visible = activeFish;
+        if (activeFish) {
+          const bob =
+            fishing.phase === "biting" ? Math.sin(t * 26) * 0.12 - 0.08 : Math.sin(t * 3.5) * 0.04;
+          bobberRef.current.position.set(0.32, WATER_LEVEL - pg.position.y + 0.05 + bob, 2.8);
+        }
+      }
+
+      if (rippleRef.current) {
+        const wading = groundY < WATER_LEVEL + 0.15 && groundedRef.current && moving;
+        rippleRef.current.visible = wading;
+        if (wading) {
+          const rp = (t * 2.4) % 1;
+          rippleRef.current.position.y = WATER_LEVEL - pg.position.y + 0.04;
+          rippleRef.current.scale.setScalar(0.65 + rp * 1.45);
+          const mat = rippleRef.current.material as THREE.MeshBasicMaterial;
+          mat.opacity = 0.55 * (1 - rp);
+        }
+      }
     }
 
     // Update Biome pill
@@ -341,10 +534,8 @@ export function PlayerController() {
     // Proximity scan for nearest interactable
     let best: InteractableTarget | null = null;
     for (const v of VILLAGER_LIST) {
-      const d = Math.hypot(
-        playerPosRef.current.x - v.homePos[0],
-        playerPosRef.current.z - v.homePos[2],
-      );
+      const vp = villagerLivePosRef[v.id];
+      const d = Math.hypot(playerPosRef.current.x - vp.x, playerPosRef.current.z - vp.z);
       if (d < 3.4 && (!best || d < best.distance)) {
         best = { kind: "villager", id: v.id, label: `Talk to ${v.name}`, distance: d };
       }
@@ -379,9 +570,52 @@ export function PlayerController() {
         best = { kind: "cabin", id: plot.id, label: `Decorate ${plot.name}`, distance: d };
       }
     }
+    for (const sign of FAST_TRAVEL_SIGNPOSTS) {
+      const d = Math.hypot(
+        playerPosRef.current.x - sign.pos[0],
+        playerPosRef.current.z - sign.pos[2],
+      );
+      if (d < 3.2 && (!best || d < best.distance)) {
+        best = { kind: "signpost", id: sign.id, label: `Open Island Map (${sign.name})`, distance: d };
+      }
+    }
+    for (const sp of FISHING_SPOTS) {
+      const d = Math.hypot(playerPosRef.current.x - sp.pos[0], playerPosRef.current.z - sp.pos[2]);
+      if (d < 3.6 && (!best || d < best.distance)) {
+        best = { kind: "fishing_spot", id: sp.id, label: `Fish at ${sp.name}`, distance: d };
+      }
+    }
+    const awakenedBells = useGameStore.getState().story.awakenedBells;
+    for (const bell of STORY_BELLS) {
+      const d = Math.hypot(
+        playerPosRef.current.x - bell.pos[0],
+        playerPosRef.current.z - bell.pos[2],
+      );
+      if (d < 3.6 && (!best || d < best.distance)) {
+        const awakened = awakenedBells.includes(bell.id);
+        best = {
+          kind: "bell",
+          id: bell.id,
+          label: awakened ? `Chime ${bell.name}` : `Awaken ${bell.name}`,
+          distance: d,
+        };
+      }
+    }
+    const dGlideLaunch = Math.hypot(
+      playerPosRef.current.x - 58,
+      playerPosRef.current.z + 26,
+    );
+    if (dGlideLaunch < 3.8 && (!best || dGlideLaunch < best.distance)) {
+      best = {
+        kind: "glide_start",
+        id: "moonrise_launch",
+        label: "Start Moonrise Glide Trial",
+        distance: dGlideLaunch,
+      };
+    }
 
     const prev = nearestRef.current;
-    if (prev?.kind !== best?.kind || prev?.id !== best?.id) {
+    if (prev?.kind !== best?.kind || prev?.id !== best?.id || prev?.label !== best?.label) {
       nearestRef.current = best;
       setNearestInteractable(best);
     }
@@ -414,15 +648,19 @@ export function PlayerController() {
 
   return (
     <group ref={playerGroupRef} position={[0, 2.2, 5.2]}>
-      {/* Feet */}
-      <mesh ref={leftFootRef} position={[-0.17, 0.13, 0]} scale={[1, 0.85, 1.2]} castShadow>
-        <sphereGeometry args={[0.135, 12, 12]} />
-        <meshStandardMaterial color={appearance.furColor} roughness={0.68} />
-      </mesh>
-      <mesh ref={rightFootRef} position={[0.17, 0.13, 0]} scale={[1, 0.85, 1.2]} castShadow>
-        <sphereGeometry args={[0.135, 12, 12]} />
-        <meshStandardMaterial color={appearance.furColor} roughness={0.68} />
-      </mesh>
+      {isCinnapup && customCinnapup ? (
+        <primitive object={customCinnapup} />
+      ) : (
+        <>
+          {/* Feet */}
+          <mesh ref={leftFootRef} position={[-0.17, 0.13, 0]} scale={[1, 0.85, 1.2]} castShadow>
+            <sphereGeometry args={[0.135, 12, 12]} />
+            <meshStandardMaterial color={appearance.furColor} roughness={0.68} />
+          </mesh>
+          <mesh ref={rightFootRef} position={[0.17, 0.13, 0]} scale={[1, 0.85, 1.2]} castShadow>
+            <sphereGeometry args={[0.135, 12, 12]} />
+            <meshStandardMaterial color={appearance.furColor} roughness={0.68} />
+          </mesh>
 
       {/* Chibi Torso */}
       <mesh position={[0, 0.5, 0]} castShadow>
@@ -629,6 +867,58 @@ export function PlayerController() {
             <meshStandardMaterial color={appearance.furColor} />
           </mesh>
         ))}
+        </>
+      )}
+
+      {/* Held Bamboo Fishing Rod */}
+      {activeTool === "rod" && (
+        <group ref={rodPivotRef} position={[0.32, 0.62, 0.18]}>
+          <mesh position={[0, 0.52, 0.62]} rotation={[0.78, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.022, 0.036, 1.75, 8]} />
+            <meshStandardMaterial color="#cfa168" roughness={0.75} />
+          </mesh>
+          <mesh position={[0, 1.12, 1.24]}>
+            <sphereGeometry args={[0.04, 8, 8]} />
+            <meshStandardMaterial color="#ff9e8e" />
+          </mesh>
+        </group>
+      )}
+
+      {/* Held Pastel Critter Net */}
+      {activeTool === "net" && (
+        <group ref={netPivotRef} position={[0.34, 0.6, 0.15]}>
+          <mesh position={[0, 0.42, 0.42]} rotation={[0.7, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.028, 0.032, 1.25, 8]} />
+            <meshStandardMaterial color="#b9875c" roughness={0.82} />
+          </mesh>
+          <mesh position={[0, 0.88, 0.88]} rotation={[0.2, 0, 0]}>
+            <torusGeometry args={[0.24, 0.026, 8, 18]} />
+            <meshStandardMaterial color="#7cc9f7" roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 0.88, 0.94]} rotation={[Math.PI * 0.4, 0, 0]}>
+            <coneGeometry args={[0.22, 0.36, 12, 1, true]} />
+            <meshStandardMaterial color="#ffffff" transparent opacity={0.62} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Animated Fishing Bobber */}
+      <group ref={bobberRef} position={[0.32, 0, 2.8]} visible={false}>
+        <mesh position={[0, 0.04, 0]}>
+          <sphereGeometry args={[0.09, 10, 10]} />
+          <meshStandardMaterial color="#ffffff" />
+        </mesh>
+        <mesh position={[0, 0.08, 0]}>
+          <sphereGeometry args={[0.075, 10, 10, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+          <meshStandardMaterial color="#ff6f61" emissive="#ff6f61" emissiveIntensity={0.3} />
+        </mesh>
+      </group>
+
+      {/* Wading Water Ripple Ring */}
+      <mesh ref={rippleRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <ringGeometry args={[0.32, 0.46, 20]} />
+        <meshBasicMaterial color="#e0fbff" transparent opacity={0.5} side={THREE.DoubleSide} />
+      </mesh>
 
       {/* Ear-Flap Cloud Sparkles when Cloud Pup is Gliding */}
       <group ref={earSparkleRef} position={[0, 1.05, -0.05]} visible={false}>

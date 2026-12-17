@@ -448,3 +448,44 @@ export async function paintIllustratedPostcard(params: {
     caption: captionParts.join(" ").slice(0, 140) || `Greetings from ${params.biome}!`,
   };
 }
+
+export async function writeGuestbookNoteWithGemini(params: {
+  villager: VillagerDef;
+  plotName: string;
+  furnitureNames: string[];
+  cozyScore: number;
+  playerName: string;
+  settings: AiSettings;
+}): Promise<string> {
+  const { villager, plotName, furnitureNames, cozyScore, playerName, settings } = params;
+  const fallbackList = [
+    `Dropped by ${plotName} and couldn't stop admiring the ${furnitureNames[0] || "cozy vibe"}! Cozy Score ${cozyScore} feels like pure magic, ${playerName}.`,
+    `Five paws up for ${plotName}! The ${furnitureNames.slice(0, 2).join(" & ") || "decor"} made my whole afternoon brighter.`,
+    `Left a warm thank-you doodle in the ${plotName} guestbook—can't wait to visit again!`,
+  ];
+  const fallback = fallbackList[(cozyScore + villager.name.length) % fallbackList.length];
+
+  if (!settings.enabled || !settings.apiKey.trim()) {
+    return fallback;
+  }
+
+  try {
+    const res = await callGeminiProxy(settings, settings.textModel, {
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `You are ${villager.name} (${villager.speciesLabel}) signing ${playerName}'s "${plotName}" cabin guestbook in Mochi Cove (Cozy Score: ${cozyScore}). Featured items: ${furnitureNames.join(", ") || "warm starter lantern"}. Write 1 cheerful short guestbook note (under 24 words). Return plain text only.`,
+            },
+          ],
+        },
+      ],
+      generationConfig: { temperature: 0.85 },
+    });
+    const text = extractTextFromGemini(res).replace(/^["']|["']$/g, "");
+    return text || fallback;
+  } catch {
+    return fallback;
+  }
+}

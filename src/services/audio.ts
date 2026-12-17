@@ -131,6 +131,45 @@ class CozyAudioEngine {
   public playPlace(): void {
     this.tone(392, 0.11, "triangle", 0.08, 0, 523.25);
   }
+
+  public playSplash(): void {
+    this.tone(320, 0.16, "sine", 0.08, 0, 170);
+    this.tone(480, 0.12, "triangle", 0.05, 0.05, 220);
+  }
+
+  public playBite(): void {
+    this.tone(740, 0.09, "sine", 0.09, 0, 987.77);
+    this.tone(987.77, 0.12, "sine", 0.09, 0.09);
+  }
+
+  public playCatch(): void {
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      this.tone(freq, 0.2, "triangle", 0.085, i * 0.065);
+    });
+  }
+
+  public playNetSwing(): void {
+    this.tone(340, 0.11, "triangle", 0.06, 0, 540);
+  }
+
+  public playRingBoost(ringIdx: number): void {
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const base = scale[ringIdx % scale.length];
+    this.tone(base, 0.18, "sine", 0.09, 0, base * 1.25);
+    this.tone(base * 1.5, 0.22, "triangle", 0.065, 0.06);
+  }
+
+  public playBellChime(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    notes.forEach((n, i) => {
+      this.tone(n, 0.55, "sine", 0.095, i * 0.11);
+    });
+  }
+
+  public playTeleport(): void {
+    this.tone(440, 0.18, "sine", 0.07, 0, 880);
+    this.tone(659.25, 0.24, "triangle", 0.06, 0.07, 1318.5);
+  }
 }
 
 export const cozyAudio = new CozyAudioEngine();

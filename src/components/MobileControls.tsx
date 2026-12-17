@@ -1,21 +1,35 @@
 import { useRef, useState } from "react";
-import { mobileInputRef } from "../world/sharedRefs";
+import {
+  glideTriggerRef,
+  mobileInputRef,
+  netSwingRef,
+  playerPosRef,
+  playerYawRef,
+} from "../world/sharedRefs";
+import { FISHING_SPOTS, WATER_LEVEL, getTerrainHeight } from "../world/terrain";
+import { cozyAudio } from "../services/audio";
 import { useGameStore } from "../store/useGameStore";
 
 export function MobileControls() {
   const started = useGameStore((s) => s.started);
   const activeModal = useGameStore((s) => s.activeModal);
   const photoMode = useGameStore((s) => s.photoMode);
+  const activeTool = useGameStore((s) => s.activeTool);
+  const fishing = useGameStore((s) => s.fishing);
+  const awakenedBells = useGameStore((s) => s.story.awakenedBells);
   const nearestInteractable = useGameStore((s) => s.nearestInteractable);
   const openVillagerDialogue = useGameStore((s) => s.openVillagerDialogue);
   const openCraftModal = useGameStore((s) => s.openCraftModal);
   const enterDecorMode = useGameStore((s) => s.enterDecorMode);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
+  const startFishing = useGameStore((s) => s.startFishing);
+  const awakenStoryBell = useGameStore((s) => s.awakenStoryBell);
+  const pushToast = useGameStore((s) => s.pushToast);
 
   const padRef = useRef<HTMLDivElement>(null);
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
 
-  if (!started || activeModal !== null || photoMode) return null;
+  if (!started || activeModal !== null || photoMode || fishing.phase !== "idle") return null;
 
   const updateStick = (clientX: number, clientY: number) => {
     const pad = padRef.current;
@@ -51,6 +65,42 @@ export function MobileControls() {
       else setActiveModal("quests");
     } else if (nearestInteractable.kind === "cabin") {
       enterDecorMode(nearestInteractable.id);
+    } else if (nearestInteractable.kind === "signpost") {
+      cozyAudio.playDialogueBlip();
+      setActiveModal("map");
+    } else if (nearestInteractable.kind === "fishing_spot") {
+      const spot = FISHING_SPOTS.find((f) => f.id === nearestInteractable.id);
+      startFishing(spot?.name ?? "Sunbeam Pier");
+    } else if (nearestInteractable.kind === "bell") {
+      if (awakenedBells.includes(nearestInteractable.id)) {
+        cozyAudio.playBellChime();
+      } else {
+        awakenStoryBell(nearestInteractable.id);
+      }
+    } else if (nearestInteractable.kind === "glide_start") {
+      glideTriggerRef.shouldStart = true;
+    }
+  };
+
+  const handleUseTool = () => {
+    if (activeTool === "net") {
+      netSwingRef.triggeredAt = Date.now();
+      netSwingRef.activeUntil = Date.now() + 450;
+      cozyAudio.playNetSwing();
+    } else if (activeTool === "rod") {
+      const nearSpot = FISHING_SPOTS.find(
+        (sp) => Math.hypot(playerPosRef.current.x - sp.pos[0], playerPosRef.current.z - sp.pos[2]) < 5.5,
+      );
+      const frontX = playerPosRef.current.x + Math.sin(playerYawRef.current) * 2.4;
+      const frontZ = playerPosRef.current.z + Math.cos(playerYawRef.current) * 2.4;
+      const nearWater =
+        getTerrainHeight(frontX, frontZ) < WATER_LEVEL + 0.15 ||
+        getTerrainHeight(playerPosRef.current.x, playerPosRef.current.z) < WATER_LEVEL + 0.25;
+      if (nearSpot || nearWater) {
+        startFishing(nearSpot?.name ?? "Mochi Shoreline");
+      } else {
+        pushToast("Move near a bubbly Fishing Spot or water's edge to cast!", "sky");
+      }
     }
   };
 
@@ -78,6 +128,11 @@ export function MobileControls() {
       </div>
 
       <div className="mobile-action-btns">
+        {activeTool !== "hands" && (
+          <button type="button" className="toy-btn sky" onClick={handleUseTool}>
+            {activeTool === "rod" ? "Cast Rod" : "Swing Net"}
+          </button>
+        )}
         {nearestInteractable && (
           <button type="button" className="toy-btn primary" onClick={handleInteract}>
             Interact

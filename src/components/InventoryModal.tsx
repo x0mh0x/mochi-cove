@@ -46,6 +46,7 @@ export function InventoryModal() {
                 ["all", "Everything"],
                 ["resource", "Foraged"],
                 ["critter", "Critters"],
+                ["fish", "Fish"],
                 ["treat", "Treats"],
                 ["furniture", "Furniture"],
               ] as const

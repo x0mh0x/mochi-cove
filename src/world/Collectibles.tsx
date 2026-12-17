@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BASE_ITEMS } from "../data/items";
 import { getTerrainHeight } from "./terrain";
-import { playerPosRef } from "./sharedRefs";
+import { netSwingRef, playerPosRef } from "./sharedRefs";
 import { useGameStore } from "../store/useGameStore";
 import { cozyAudio } from "../services/audio";
 
@@ -94,22 +94,33 @@ const SPAWN_POINTS: SpawnPoint[] = [
 
 function CollectibleItem({ spawn }: { spawn: SpawnPoint }) {
   const started = useGameStore((s) => s.started);
+  const activeTool = useGameStore((s) => s.activeTool);
   const addItem = useGameStore((s) => s.addItem);
   const [collectedAt, setCollectedAt] = useState<number | null>(null);
   const meshRef = useRef<THREE.Group>(null);
   const burstRef = useRef<THREE.Mesh>(null);
+  const fleeOffsetRef = useRef(new THREE.Vector2(0, 0));
 
   const item = BASE_ITEMS[spawn.itemId];
   const baseY = useMemo(() => Math.max(0.18, getTerrainHeight(spawn.x, spawn.z)), [spawn.x, spawn.z]);
 
-  const tryCollect = () => {
+  const tryCollect = (withNet = false) => {
     if (!started || collectedAt !== null) return;
     setCollectedAt(Date.now());
     addItem(spawn.itemId, 1);
-    cozyAudio.playPickup();
+    if (withNet || spawn.isCritter) {
+      cozyAudio.playCatch();
+    } else {
+      cozyAudio.playPickup();
+    }
+    if (burstRef.current && meshRef.current) {
+      burstRef.current.position.copy(meshRef.current.position);
+    }
+    fleeOffsetRef.current.set(0, 0);
   };
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(rawDt, 0.05);
     const now = Date.now();
     if (collectedAt !== null) {
       const elapsed = (now - collectedAt) / 1000;
@@ -131,18 +142,21 @@ function CollectibleItem({ spawn }: { spawn: SpawnPoint }) {
     if (!g) return;
     const t = clock.getElapsedTime();
 
+    const fx = fleeOffsetRef.current.x;
+    const fz = fleeOffsetRef.current.y;
+
     if (spawn.itemId === "monarch_butterfly" || spawn.itemId === "starlight_firefly") {
       g.position.set(
-        spawn.x + Math.sin(t * 1.6 + spawn.z) * 1.1,
+        spawn.x + fx + Math.sin(t * 1.6 + spawn.z) * 1.1,
         baseY + 0.9 + Math.sin(t * 3.1 + spawn.x) * 0.25,
-        spawn.z + Math.cos(t * 1.3 + spawn.x) * 1.1,
+        spawn.z + fz + Math.cos(t * 1.3 + spawn.x) * 1.1,
       );
       g.rotation.y = Math.cos(t * 1.5) * 0.8;
     } else if (spawn.itemId === "lagoon_crab") {
       g.position.set(
-        spawn.x + Math.sin(t * 1.4 + spawn.x) * 0.85,
+        spawn.x + fx + Math.sin(t * 1.4 + spawn.x) * 0.85,
         baseY + 0.16,
-        spawn.z,
+        spawn.z + fz,
       );
       g.rotation.y = Math.sin(t * 1.4) * 0.2;
     } else {
@@ -151,10 +165,32 @@ function CollectibleItem({ spawn }: { spawn: SpawnPoint }) {
     }
 
     if (started) {
-      const d = Math.hypot(playerPosRef.current.x - g.position.x, playerPosRef.current.z - g.position.z);
+      const dx = g.position.x - playerPosRef.current.x;
+      const dz = g.position.z - playerPosRef.current.z;
+      const d = Math.hypot(dx, dz);
       const dy = Math.abs(playerPosRef.current.y - g.position.y);
-      if (d < 1.65 && dy < 2.2) {
-        tryCollect();
+
+      if (spawn.isCritter) {
+        const isSwingingNet = netSwingRef.activeUntil > now;
+        if (isSwingingNet && d < 3.8 && dy < 2.6) {
+          tryCollect(true);
+          return;
+        }
+        if (d < 1.35 && dy < 2.2) {
+          tryCollect(activeTool === "net");
+          return;
+        }
+        if (d < 3.0 && d > 0.05 && activeTool !== "net" && !isSwingingNet) {
+          fleeOffsetRef.current.x += (dx / d) * dt * 2.4;
+          fleeOffsetRef.current.y += (dz / d) * dt * 2.4;
+          if (fleeOffsetRef.current.length() > 2.2) {
+            fleeOffsetRef.current.setLength(2.2);
+          }
+        } else {
+          fleeOffsetRef.current.multiplyScalar(Math.max(0, 1 - dt * 0.6));
+        }
+      } else if (d < 1.65 && dy < 2.2) {
+        tryCollect(false);
       }
     }
   });
@@ -169,7 +205,7 @@ function CollectibleItem({ spawn }: { spawn: SpawnPoint }) {
           position={[spawn.x, baseY + 0.36, spawn.z]}
           onClick={(e) => {
             e.stopPropagation();
-            tryCollect();
+            tryCollect(activeTool === "net");
           }}
         >
           {/* Glow ring on ground */}

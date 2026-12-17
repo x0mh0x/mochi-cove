@@ -1,4 +1,4 @@
-import { Check, Home, RotateCw } from "lucide-react";
+import { BookHeart, Check, Home, RotateCw } from "lucide-react";
 import { BASE_ITEMS } from "../data/items";
 import { CABIN_PLOTS } from "../world/terrain";
 import { useGameStore } from "../store/useGameStore";
@@ -9,12 +9,14 @@ export function CabinDecorBar() {
   const selectedFurnitureId = useGameStore((s) => s.selectedFurnitureId);
   const inventory = useGameStore((s) => s.inventory);
   const placedFurniture = useGameStore((s) => s.placedFurniture);
+  const guestbookCount = useGameStore((s) => s.guestbook.length);
 
   const enterDecorMode = useGameStore((s) => s.enterDecorMode);
   const exitDecorMode = useGameStore((s) => s.exitDecorMode);
   const setSelectedFurnitureId = useGameStore((s) => s.setSelectedFurnitureId);
   const rotateDecor = useGameStore((s) => s.rotateDecor);
   const openCraftModal = useGameStore((s) => s.openCraftModal);
+  const setActiveModal = useGameStore((s) => s.setActiveModal);
 
   if (!decorMode) return null;
 
@@ -38,6 +40,15 @@ export function CabinDecorBar() {
             {plot.name}
           </strong>
           <span className="count-badge">Cozy Score: {cozyScore}</span>
+          <button
+            type="button"
+            id="btn-decor-guestbook"
+            className="toy-btn sm sky"
+            onClick={() => setActiveModal("guestbook")}
+          >
+            <BookHeart size={14} />
+            <span>Guestbook ({guestbookCount})</span>
+          </button>
           {CABIN_PLOTS.map((p) => (
             <button
               key={p.id}

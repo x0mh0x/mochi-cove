@@ -2,23 +2,32 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { BASE_ITEMS, RECIPES } from "../data/items";
 import { INITIAL_QUESTS, createRadiantOfflineQuest } from "../data/quests";
+import { STORY_CHAPTERS } from "../data/story";
 import { VILLAGERS } from "../data/villagers";
+import { cozyAudio } from "../services/audio";
 import type {
   ActiveModal,
+  ActiveTool,
   AiSettings,
   BiomeId,
   ChatLine,
+  FishingSession,
+  GlideChallengeState,
   GossipEntry,
+  GuestbookEntry,
   InteractableTarget,
   ItemDef,
   PlacedFurniture,
   PlayerAppearance,
   PostcardEntry,
   QuestDef,
+  StoryChapterId,
+  StoryState,
   TimeOfDay,
   ToastNotice,
   VillagerId,
   VillagerState,
+  WeatherType,
 } from "../types/game";
 
 function createInitialVillagers(): Record<VillagerId, VillagerState> {
@@ -69,6 +78,7 @@ function createInitialVillagers(): Record<VillagerId, VillagerState> {
 const INITIAL_INVENTORY: Record<string, number> = {
   sunblossom: 2,
   wild_berry: 2,
+  honeycomb: 1,
   coconut: 1,
   driftwood_lantern: 1,
 };
@@ -85,10 +95,44 @@ const INITIAL_GOSSIP: GossipEntry[] = [
     id: "gossip_init_2",
     speakerId: "koji",
     aboutVillagerId: "mallow",
-    text: "Mallow asked if I could build an escalator up Starlight Peak—told her leaf-gliding down is half the fun!",
+    text: "Mallow asked if I could build an escalator up Starlight Peak—told her ear-gliding down is half the fun!",
     timestamp: Date.now() - 1800_000,
   },
 ];
+
+const INITIAL_STORY: StoryState = {
+  chapter: 1,
+  completedChapters: [],
+  awakenedBells: [],
+  introSeen: false,
+  festivalActive: false,
+  pendingStoryModal: null,
+};
+
+const INITIAL_GUESTBOOK: GuestbookEntry[] = [
+  {
+    id: "gb_init_koji",
+    authorId: "koji",
+    plotId: "meadow_cabin",
+    milestoneScore: 0,
+    note: "Swept both Visitor Cabin decks shiny and clean! Drop your favorite furniture anytime to welcome the whole cove.",
+    timestamp: Date.now() - 2400_000,
+  },
+];
+
+const INITIAL_FISHING: FishingSession = {
+  phase: "idle",
+  spotName: "",
+};
+
+const INITIAL_GLIDE: GlideChallengeState = {
+  active: false,
+  ringsCleared: 0,
+  totalRings: 6,
+  timeLeft: 36,
+  bestTime: null,
+  completedCount: 0,
+};
 
 export interface AssetManifest {
   version: number;
@@ -101,6 +145,8 @@ export interface GameState {
   hasMoved: boolean;
   playerAppearance: PlayerAppearance;
   timeOfDay: TimeOfDay;
+  weather: WeatherType;
+  activeTool: ActiveTool;
   currentBiome: BiomeId;
   muted: boolean;
   activeModal: ActiveModal;
@@ -120,6 +166,12 @@ export interface GameState {
   quests: QuestDef[];
   placedFurniture: PlacedFurniture[];
   postcards: PostcardEntry[];
+  story: StoryState;
+  guestbook: GuestbookEntry[];
+  fishing: FishingSession;
+  glideChallenge: GlideChallengeState;
+  bestGlideTime: number | null;
+  glideCompletions: number;
   aiSettings: AiSettings;
 
   toastQueue: ToastNotice[];
@@ -133,6 +185,9 @@ export interface GameState {
   setPlayerAppearance: (patch: Partial<PlayerAppearance>) => void;
   cycleTimeOfDay: () => void;
   setTimeOfDay: (time: TimeOfDay) => void;
+  setWeather: (weather: WeatherType) => void;
+  cycleWeather: () => void;
+  setActiveTool: (tool: ActiveTool) => void;
   setCurrentBiome: (biome: BiomeId) => void;
   toggleMuted: () => void;
   setActiveModal: (modal: ActiveModal) => void;
@@ -186,6 +241,22 @@ export interface GameState {
 
   placeFurniture: (itemId: string, plotId: "meadow_cabin" | "breeze_cabin", x: number, y: number, z: number) => boolean;
   removeFurniture: (uid: string) => void;
+  addGuestbookEntry: (entry: Omit<GuestbookEntry, "id" | "timestamp">) => void;
+
+  markStoryIntroSeen: () => void;
+  dismissStoryModal: () => void;
+  toggleFestival: () => void;
+  awakenStoryBell: (bellId: string) => void;
+
+  startFishing: (spotName: string) => void;
+  setFishingPhase: (patch: Partial<FishingSession>) => void;
+  cancelFishing: () => void;
+  completeFishCatch: (fishId: string) => void;
+
+  startGlideChallenge: () => void;
+  hitGlideRing: (index: number) => void;
+  tickGlideChallenge: (dt: number) => void;
+  finishGlideChallenge: (success: boolean) => void;
 
   savePostcard: (entry: Omit<PostcardEntry, "id" | "createdAt">) => PostcardEntry;
   updatePostcardIllustration: (id: string, illustratedDataUrl: string, caption: string, style: string) => void;
@@ -232,6 +303,8 @@ export const useGameStore = create<GameState>()(
         scarfColor: "#7cc9f7",
       },
       timeOfDay: "morning",
+      weather: "sunny",
+      activeTool: "hands",
       currentBiome: "village",
       muted: false,
       activeModal: null,
@@ -251,6 +324,12 @@ export const useGameStore = create<GameState>()(
       quests: INITIAL_QUESTS.map((q) => ({ ...q })),
       placedFurniture: [],
       postcards: [],
+      story: { ...INITIAL_STORY },
+      guestbook: INITIAL_GUESTBOOK,
+      fishing: { ...INITIAL_FISHING },
+      glideChallenge: { ...INITIAL_GLIDE },
+      bestGlideTime: null,
+      glideCompletions: 0,
       aiSettings: {
         apiKey: "",
         textModel: "gemini-3.8-flash",
@@ -264,7 +343,22 @@ export const useGameStore = create<GameState>()(
       manifestAssets: { version: 1, props: {}, villagers: {} },
       customGlbOverrides: {},
 
-      startGame: () => set({ started: true }),
+      startGame: () => {
+        const state = get();
+        if (!state.story.introSeen) {
+          set({
+            started: true,
+            activeModal: "story",
+            story: {
+              ...state.story,
+              introSeen: true,
+              pendingStoryModal: state.story.chapter,
+            },
+          });
+        } else {
+          set({ started: true });
+        }
+      },
       returnToTitle: () => set({ started: false, activeModal: null, decorMode: false, photoMode: false }),
       markMoved: () => {
         if (!get().hasMoved) set({ hasMoved: true });
@@ -283,6 +377,16 @@ export const useGameStore = create<GameState>()(
         }),
 
       setTimeOfDay: (timeOfDay) => set({ timeOfDay }),
+
+      setWeather: (weather) => set({ weather }),
+      cycleWeather: () =>
+        set((s) => {
+          const order: WeatherType[] = ["sunny", "sakura", "rain", "meteor"];
+          const next = order[(order.indexOf(s.weather) + 1) % order.length];
+          return { weather: next };
+        }),
+
+      setActiveTool: (activeTool) => set({ activeTool }),
 
       setCurrentBiome: (currentBiome) => {
         if (get().currentBiome !== currentBiome) {
@@ -354,7 +458,12 @@ export const useGameStore = create<GameState>()(
           ...state.inventory,
           [itemId]: (state.inventory[itemId] ?? 0) + count,
         };
-        const { updated, newlyCompleted } = advanceQuestsForEvent(state.quests, "gather", itemId, count);
+        let { updated, newlyCompleted } = advanceQuestsForEvent(state.quests, "gather", itemId, count);
+        if (item?.category === "critter") {
+          const caught = advanceQuestsForEvent(updated, "catch", itemId, count);
+          updated = caught.updated;
+          newlyCompleted = [...newlyCompleted, ...caught.newlyCompleted];
+        }
         set({ inventory: nextInv, quests: updated });
         if (!silent && item) {
           get().pushToast(`+${count} ${item.emoji} ${item.name}`, "mint");
@@ -401,6 +510,13 @@ export const useGameStore = create<GameState>()(
         newlyCompleted.forEach((q) => {
           get().pushToast(`Quest Ready: ${q.title}!`, "butter");
         });
+        if (
+          item?.category === "treat" &&
+          state.story.chapter === 1 &&
+          !state.story.awakenedBells.includes("hearth")
+        ) {
+          get().awakenStoryBell("hearth");
+        }
         return { ok: true, item };
       },
 
@@ -419,6 +535,9 @@ export const useGameStore = create<GameState>()(
           inventory: { ...s.inventory, [id]: (s.inventory[id] ?? 0) + 1 },
         }));
         get().pushToast(`Invented ${fullItem.emoji} ${fullItem.name}!`, "butter");
+        if (get().story.chapter === 1 && !get().story.awakenedBells.includes("hearth")) {
+          get().awakenStoryBell("hearth");
+        }
         return fullItem;
       },
 
@@ -598,6 +717,33 @@ export const useGameStore = create<GameState>()(
         };
         const { updated, newlyCompleted } = advanceQuestsForEvent(state.quests, "decorate", plotId, 1);
 
+        const nextPlaced = [...state.placedFurniture, placed];
+        const plotScore = nextPlaced
+          .filter((f) => f.plotId === plotId)
+          .reduce((sum, f) => sum + (BASE_ITEMS[f.itemId]?.cozyPoints ?? 15), 0);
+
+        const plotName = plotId === "meadow_cabin" ? "Meadow Cabin" : "Breeze Cabin";
+        const thresholds = [20, 35, 60, 100];
+        const authors: VillagerId[] = ["biscuit", "clover", "pip", "mallow", "koji"];
+        const newNotes: GuestbookEntry[] = [];
+
+        thresholds.forEach((m, idx) => {
+          const alreadySigned = state.guestbook.some(
+            (g) => g.plotId === plotId && g.milestoneScore === m,
+          );
+          if (plotScore >= m && !alreadySigned) {
+            const authorId = authors[(idx + (plotId === "breeze_cabin" ? 2 : 0)) % authors.length];
+            newNotes.push({
+              id: `gb_${plotId}_${m}_${Date.now()}`,
+              authorId,
+              plotId,
+              milestoneScore: m,
+              note: `Stopped by ${plotName} right after you placed the ${item.name}! Reaching Cozy Score ${plotScore} makes the whole plaza feel like home.`,
+              timestamp: Date.now() + idx,
+            });
+          }
+        });
+
         const remainingSame = nextInv[itemId] ?? 0;
         const nextSelected =
           remainingSame > 0
@@ -608,14 +754,22 @@ export const useGameStore = create<GameState>()(
 
         set({
           inventory: nextInv,
-          placedFurniture: [...state.placedFurniture, placed],
+          placedFurniture: nextPlaced,
           quests: updated,
           selectedFurnitureId: nextSelected,
+          guestbook: newNotes.length > 0 ? [...newNotes, ...state.guestbook].slice(0, 32) : state.guestbook,
         });
         get().pushToast(`Placed ${item.emoji} ${item.name}!`, "mint");
+        newNotes.forEach((entry) => {
+          get().pushToast(`📖 ${VILLAGERS[entry.authorId].name} signed your ${plotName} Guestbook!`, "sky");
+        });
         newlyCompleted.forEach((q) => {
           get().pushToast(`Quest Ready: ${q.title}!`, "butter");
         });
+
+        if (plotScore >= 35 && !get().story.awakenedBells.includes("breeze")) {
+          get().awakenStoryBell("breeze");
+        }
         return true;
       },
 
@@ -634,6 +788,245 @@ export const useGameStore = create<GameState>()(
         });
         const item = BASE_ITEMS[found.itemId];
         if (item) get().pushToast(`Picked up ${item.emoji} ${item.name}`, "sky");
+      },
+
+      addGuestbookEntry: (entry) => {
+        const full: GuestbookEntry = {
+          ...entry,
+          id: `gb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          timestamp: Date.now(),
+        };
+        set((s) => ({
+          guestbook: [full, ...s.guestbook].slice(0, 32),
+        }));
+      },
+
+      markStoryIntroSeen: () =>
+        set((s) => ({
+          story: { ...s.story, introSeen: true },
+        })),
+
+      dismissStoryModal: () =>
+        set((s) => ({
+          activeModal: s.activeModal === "story" ? null : s.activeModal,
+          story: { ...s.story, pendingStoryModal: null },
+        })),
+
+      toggleFestival: () =>
+        set((s) => {
+          const next = !s.story.festivalActive;
+          return {
+            story: { ...s.story, festivalActive: next },
+            timeOfDay: next ? "starlight" : s.timeOfDay,
+            weather: next ? "meteor" : "sunny",
+          };
+        }),
+
+      awakenStoryBell: (bellId) => {
+        const state = get();
+        if (state.story.awakenedBells.includes(bellId)) return;
+        const chapterDef = Object.values(STORY_CHAPTERS).find((c) => c.bellId === bellId);
+        if (!chapterDef) return;
+
+        const nextBells = [...state.story.awakenedBells, bellId];
+        const nextCompleted = Array.from(
+          new Set([...state.story.completedChapters, chapterDef.id]),
+        ) as StoryChapterId[];
+        const nextChapterNum = ([1, 2, 3, 4, 5].find(
+          (n) => !nextCompleted.includes(n as StoryChapterId),
+        ) ?? 5) as StoryChapterId;
+        const isFinale = nextCompleted.length >= 5;
+
+        const nextInv = { ...state.inventory };
+        for (const r of chapterDef.rewardItems) {
+          nextInv[r.itemId] = (nextInv[r.itemId] ?? 0) + r.count;
+        }
+
+        const nextWeather: WeatherType =
+          bellId === "blossom" ? "sakura" : isFinale ? "meteor" : state.weather;
+        const nextTime: TimeOfDay = isFinale ? "starlight" : state.timeOfDay;
+
+        const { updated, newlyCompleted } = advanceQuestsForEvent(state.quests, "bell", bellId, 1);
+
+        set({
+          inventory: nextInv,
+          quests: updated,
+          weather: nextWeather,
+          timeOfDay: nextTime,
+          activeModal: "story",
+          story: {
+            ...state.story,
+            introSeen: true,
+            chapter: nextChapterNum,
+            completedChapters: nextCompleted,
+            awakenedBells: nextBells,
+            festivalActive: isFinale || state.story.festivalActive,
+            pendingStoryModal: isFinale ? "finale" : nextChapterNum,
+          },
+        });
+        cozyAudio.playBellChime();
+        get().pushToast(
+          isFinale
+            ? "All 5 Harmony Bells Awakened! Starlight Festival begins!"
+            : `${chapterDef.bellEmoji} ${chapterDef.bellName} Awakened!`,
+          "butter",
+        );
+        newlyCompleted.forEach((q) => get().pushToast(`Quest Ready: ${q.title}!`, "butter"));
+      },
+
+      startFishing: (spotName) => {
+        cozyAudio.playSplash();
+        set({
+          activeTool: "rod",
+          fishing: { phase: "casting", spotName },
+        });
+      },
+
+      setFishingPhase: (patch) =>
+        set((s) => ({
+          fishing: { ...s.fishing, ...patch },
+        })),
+
+      cancelFishing: () =>
+        set({
+          fishing: { phase: "idle", spotName: "" },
+        }),
+
+      completeFishCatch: (fishId) => {
+        const state = get();
+        const item = BASE_ITEMS[fishId];
+        const nextInv = {
+          ...state.inventory,
+          [fishId]: (state.inventory[fishId] ?? 0) + 1,
+        };
+        const { updated: fishQuests, newlyCompleted } = advanceQuestsForEvent(
+          state.quests,
+          "fish",
+          fishId,
+          1,
+        );
+        const { updated: gatherQuests, newlyCompleted: newlyGathered } = advanceQuestsForEvent(
+          fishQuests,
+          "gather",
+          fishId,
+          1,
+        );
+        set({
+          inventory: nextInv,
+          quests: gatherQuests,
+          fishing: {
+            phase: "caught",
+            spotName: state.fishing.spotName,
+            fishId,
+          },
+        });
+        cozyAudio.playCatch();
+        if (item) {
+          get().pushToast(`Reeled in ${item.emoji} ${item.name}!`, "mint");
+        }
+        [...newlyCompleted, ...newlyGathered].forEach((q) => {
+          get().pushToast(`Quest Ready: ${q.title}!`, "butter");
+        });
+        if (!get().story.awakenedBells.includes("tide")) {
+          get().awakenStoryBell("tide");
+        }
+      },
+
+      startGlideChallenge: () =>
+        set((s) => ({
+          glideChallenge: {
+            active: true,
+            ringsCleared: 0,
+            totalRings: 6,
+            timeLeft: 36,
+            bestTime: s.bestGlideTime,
+            completedCount: s.glideCompletions,
+          },
+        })),
+
+      hitGlideRing: (index) => {
+        const state = get();
+        const gc = state.glideChallenge;
+        if (!gc.active || index !== gc.ringsCleared) return;
+        const nextCleared = gc.ringsCleared + 1;
+        set({
+          glideChallenge: {
+            ...gc,
+            ringsCleared: nextCleared,
+            timeLeft: Math.min(48, gc.timeLeft + 4.5),
+          },
+        });
+        cozyAudio.playRingBoost(index);
+        get().pushToast(`Cloud Ring ${nextCleared}/${gc.totalRings}! (+4.5s & +Stamina)`, "sky");
+        if (nextCleared >= 3 && !get().story.awakenedBells.includes("starlight")) {
+          get().awakenStoryBell("starlight");
+        }
+        if (nextCleared >= gc.totalRings) {
+          get().finishGlideChallenge(true);
+        }
+      },
+
+      tickGlideChallenge: (dt) => {
+        const gc = get().glideChallenge;
+        if (!gc.active) return;
+        const nextTime = gc.timeLeft - dt;
+        if (nextTime <= 0) {
+          get().finishGlideChallenge(false);
+        } else {
+          set({ glideChallenge: { ...gc, timeLeft: nextTime } });
+        }
+      },
+
+      finishGlideChallenge: (success) => {
+        const state = get();
+        const gc = state.glideChallenge;
+        if (!gc.active) return;
+        if (!success) {
+          set({
+            glideChallenge: {
+              ...gc,
+              active: false,
+              ringsCleared: 0,
+              timeLeft: 36,
+            },
+          });
+          get().pushToast("Glide timer ended — hop back to Moonrise Arch anytime!", "coral");
+          return;
+        }
+        const elapsed = Number(Math.max(1, 36 + gc.totalRings * 4.5 - gc.timeLeft).toFixed(1));
+        const nextBest =
+          state.bestGlideTime === null ? elapsed : Math.min(state.bestGlideTime, elapsed);
+        const nextCount = state.glideCompletions + 1;
+        const nextInv = {
+          ...state.inventory,
+          star_shard: (state.inventory.star_shard ?? 0) + 3,
+          ...(nextCount === 1
+            ? { starlight_trophy: (state.inventory.starlight_trophy ?? 0) + 1 }
+            : {}),
+        };
+        const { updated, newlyCompleted } = advanceQuestsForEvent(state.quests, "glide", "any", 1);
+        set({
+          inventory: nextInv,
+          quests: updated,
+          bestGlideTime: nextBest,
+          glideCompletions: nextCount,
+          glideChallenge: {
+            active: false,
+            ringsCleared: 0,
+            totalRings: 6,
+            timeLeft: 36,
+            bestTime: nextBest,
+            completedCount: nextCount,
+          },
+        });
+        cozyAudio.playCatch();
+        get().pushToast(
+          nextCount === 1
+            ? `Moonrise Glide Cleared in ${elapsed}s! +3 Starlight Shards & Star-Ribbon Keepsake!`
+            : `Moonrise Glide Cleared in ${elapsed}s! (Best: ${nextBest}s)`,
+          "butter",
+        );
+        newlyCompleted.forEach((q) => get().pushToast(`Quest Ready: ${q.title}!`, "butter"));
       },
 
       savePostcard: (entry) => {
@@ -691,9 +1084,10 @@ export const useGameStore = create<GameState>()(
         const s = get();
         return JSON.stringify(
           {
-            version: 1,
+            version: 3,
             playerAppearance: s.playerAppearance,
             timeOfDay: s.timeOfDay,
+            weather: s.weather,
             inventory: s.inventory,
             customItems: s.customItems,
             villagers: s.villagers,
@@ -701,6 +1095,10 @@ export const useGameStore = create<GameState>()(
             quests: s.quests,
             placedFurniture: s.placedFurniture,
             postcards: s.postcards,
+            story: s.story,
+            guestbook: s.guestbook,
+            bestGlideTime: s.bestGlideTime,
+            glideCompletions: s.glideCompletions,
           },
           null,
           2,
@@ -716,6 +1114,7 @@ export const useGameStore = create<GameState>()(
           set((s) => ({
             playerAppearance: parsed.playerAppearance ?? s.playerAppearance,
             timeOfDay: parsed.timeOfDay ?? s.timeOfDay,
+            weather: parsed.weather ?? s.weather,
             inventory: parsed.inventory ?? s.inventory,
             customItems: parsed.customItems ?? s.customItems,
             villagers: parsed.villagers ?? s.villagers,
@@ -723,6 +1122,10 @@ export const useGameStore = create<GameState>()(
             quests: parsed.quests ?? s.quests,
             placedFurniture: parsed.placedFurniture ?? s.placedFurniture,
             postcards: parsed.postcards ?? s.postcards,
+            story: parsed.story ?? s.story,
+            guestbook: parsed.guestbook ?? s.guestbook,
+            bestGlideTime: parsed.bestGlideTime ?? s.bestGlideTime,
+            glideCompletions: parsed.glideCompletions ?? s.glideCompletions,
           }));
           get().pushToast("Island save imported!", "mint");
           return true;
@@ -736,6 +1139,8 @@ export const useGameStore = create<GameState>()(
           started: true,
           hasMoved: false,
           timeOfDay: "morning",
+          weather: "sunny",
+          activeTool: "hands",
           currentBiome: "village",
           inventory: { ...INITIAL_INVENTORY },
           customItems: {},
@@ -744,7 +1149,13 @@ export const useGameStore = create<GameState>()(
           quests: INITIAL_QUESTS.map((q) => ({ ...q })),
           placedFurniture: [],
           postcards: [],
-          activeModal: null,
+          story: { ...INITIAL_STORY, introSeen: true, pendingStoryModal: 1 },
+          guestbook: INITIAL_GUESTBOOK,
+          fishing: { ...INITIAL_FISHING },
+          glideChallenge: { ...INITIAL_GLIDE },
+          bestGlideTime: null,
+          glideCompletions: 0,
+          activeModal: "story",
           decorMode: false,
           photoMode: false,
         });
@@ -753,7 +1164,7 @@ export const useGameStore = create<GameState>()(
     }),
     {
       name: "mochi-cove-save-v1",
-      version: 2,
+      version: 3,
       migrate: (persistedState, version) => {
         const state = (persistedState ?? {}) as Partial<GameState>;
         if (
@@ -768,6 +1179,18 @@ export const useGameStore = create<GameState>()(
             scarfColor: "#7cc9f7",
           };
         }
+        if (version < 3) {
+          state.weather ??= "sunny";
+          state.story ??= { ...INITIAL_STORY };
+          state.guestbook ??= INITIAL_GUESTBOOK;
+          state.bestGlideTime ??= null;
+          state.glideCompletions ??= 0;
+          state.glideChallenge = {
+            ...INITIAL_GLIDE,
+            bestTime: state.bestGlideTime ?? null,
+            completedCount: state.glideCompletions ?? 0,
+          };
+        }
         return state as GameState;
       },
       partialize: (state) => ({
@@ -775,6 +1198,7 @@ export const useGameStore = create<GameState>()(
         hasMoved: state.hasMoved,
         playerAppearance: state.playerAppearance,
         timeOfDay: state.timeOfDay,
+        weather: state.weather,
         muted: state.muted,
         inventory: state.inventory,
         customItems: state.customItems,
@@ -783,6 +1207,10 @@ export const useGameStore = create<GameState>()(
         quests: state.quests,
         placedFurniture: state.placedFurniture,
         postcards: state.postcards,
+        story: state.story,
+        guestbook: state.guestbook,
+        bestGlideTime: state.bestGlideTime,
+        glideCompletions: state.glideCompletions,
         aiSettings: state.aiSettings,
       }),
     },
